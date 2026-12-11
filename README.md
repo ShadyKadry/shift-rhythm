@@ -1,0 +1,85 @@
+# Shift Rhythm
+
+Sleep, habits, friends and goals, planned around a rotating shift roster.
+
+Most apps assume your days look the same. On early / late / night / 12-hour weekend rotations, they don't. Shift Rhythm starts from the roster and works out everything else from it: when to sleep, nap and stop caffeine, how much of each habit is realistic today, and when you're actually free to see people.
+
+**Live app:** https://YOUR-USERNAME.github.io/shift-rhythm/ · **[Try it with sample data](https://YOUR-USERNAME.github.io/shift-rhythm/?demo)**
+
+![Today screen](docs/screenshot-today.png)
+
+## What it does
+
+| Screen | What you get |
+|--------|--------------|
+| **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
+| **Roster** | Paint shifts onto a month calendar or fill a repeating pattern like `E E L L N N - - - -`. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. |
+| **People** | How often you want to see each person, who's overdue, and free 3h+ windows in the next two weeks. |
+| **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
+| **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`). |
+
+How the sleep plan is worked out: [docs/SLEEP-RULES.md](docs/SLEEP-RULES.md). This is general sleep-hygiene guidance for shift workers, not medical advice.
+
+<p>
+  <img src="docs/screenshot-roster.png" width="49%" alt="Roster screen">
+  <img src="docs/screenshot-people.png" width="49%" alt="People screen">
+</p>
+
+## Install on your phone
+
+Open the live app in Chrome on Android → menu → **Add to Home screen**. It works offline after the first visit.
+
+## Your data
+
+- Stored only in your browser (`localStorage`). No account, no server, nothing sent anywhere.
+- **Settings → Export backup** saves everything as JSON. **Import backup** restores it on any device.
+- **Settings → Export to calendar** writes an `.ics` file with shifts and sleep blocks (plus a wind-down reminder) for the next 60 days. Import it into Google or Samsung Calendar so your watch reminds you.
+
+## Run locally
+
+Requires Node 20+. No dependencies to install.
+
+```bash
+npm start        # http://localhost:5173
+npm test         # unit tests (node --test)
+npm run icons    # regenerate PNG icons
+```
+
+Add `?demo` to the URL to load sample data that is never saved.
+
+## Project structure
+
+```
+index.html  manifest.webmanifest  sw.js
+css/styles.css
+js/
+  app.js          routing, state updates, theme
+  store.js        persistence, import/export
+  planner.js      sleep rules (pure, tested)
+  habits.js       targets and streaks (pure, tested)
+  people.js       contact due dates (pure, tested)
+  ics.js          calendar export (pure, tested)
+  dates.js        date/time helpers
+  components.js   shared HTML (timeline, chips)
+  demo.js         ?demo sample data
+  views/          one file per screen
+tests/            node:test suites
+scripts/          dev server, icon generator
+docs/             plan, sleep rules, architecture, screenshots
+```
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Roadmap
+
+- [ ] Sync between phone, tablet and TV (e.g. a private GitHub Gist)
+- [ ] Import the roster from a work calendar / `.ics`
+- [ ] Wind-down notifications
+- [ ] Morning check-in ("how did you sleep?") to tune the plan
+- [ ] Guitar repertoire list and metronome
+- [ ] Rotation-aware tips (shift bedtime gradually before an early week)
+
+## License
+
+[MIT](LICENSE)
