@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shift Rhythm</title>
+  <meta name="description" content="Sleep, habits, friends and goals planned around a rotating shift roster.">
+  <meta name="theme-color" content="#11131f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/today"><img src="icons/icon.svg" alt="" width="28" height="28"> Shift Rhythm</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/today"><span aria-hidden="true">&#x2600;&#xFE0F;</span><span>Today</span></a>
+      <a href="#/roster"><span aria-hidden="true">&#x1F4C5;</span><span>Roster</span></a>
+      <a href="#/habits"><span aria-hidden="true">&#x2705;</span><span>Habits</span></a>
+      <a href="#/people"><span aria-hidden="true">&#x1F465;</span><span>People</span></a>
+      <a href="#/goals"><span aria-hidden="true">&#x1F3AF;</span><span>Goals</span></a>
+      <a href="#/settings"><span aria-hidden="true">&#x2699;&#xFE0F;</span><span>Settings</span></a>
+    </nav>
+  </header>
+  <p class="demo-banner">Demo with sample data. Nothing you change is saved. <a href="./">Open your own</a></p>
+  <main id="app" tabindex="-1">
+    <noscript>Shift Rhythm needs JavaScript.</noscript>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
