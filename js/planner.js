@@ -1,7 +1,9 @@
 // Sleep planner: turns a roster into sleep blocks, events and tips.
 // Pure functions, no DOM. The rules are explained in docs/SLEEP-RULES.md.
 
-import { dayIndex, isoFromIndex, addDays, parseHM, fmtDuration, MIN_PER_DAY } from './dates.js';
+import { dayIndex, isoFromIndex, addDays, parseHM, fmtDuration, fmtDate, MIN_PER_DAY } from './dates.js';
+
+const weekdayName = (iso) => fmtDate(iso, { weekday: 'long' });
 
 export const DEFAULT_TEMPLATES = [
   { code: 'E', name: 'Early', start: '06:00', end: '14:00', color: '#f2b84b' },
@@ -141,7 +143,20 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
           day.tips.push(`Early start tomorrow: the plan has you in bed ${fmtDuration(pref - start)} before your usual time. Dim lights early.`);
         }
       } else {
-        start = Math.max(pref, earliest);
+        // Free tomorrow. If the day after starts early, ease in: move tonight's
+        // bedtime halfway towards tomorrow night's (at most 1h) instead of a big jump.
+        let target = pref;
+        const after = shiftOn(addDays(iso, 2));
+        if (after?.kind === 'day') {
+          const tomorrowBed = wakeBy(after) - cfg.sleepNeed - MIN_PER_DAY; // as a time tonight
+          const gap = pref - tomorrowBed;
+          if (gap > 60) {
+            const step = Math.min(60, Math.round(gap / 2 / 15) * 15);
+            target = pref - step;
+            day.tips.push(`Easing in: bedtime ${fmtDuration(step)} earlier tonight, so the ${after.name.toLowerCase()} shift on ${weekdayName(after.date)} isn’t a shock.`);
+          }
+        }
+        start = Math.max(target, earliest);
         end = start + cfg.sleepNeed;
       }
 

@@ -86,3 +86,20 @@ test('timeline segments are clipped to the day', () => {
   assert.equal(shift.start, 0);
   assert.equal(shift.end, 360);
 });
+
+test('eases bedtime earlier the night before the night before an early shift', () => {
+  const p = plan({ '2027-01-06': 'E' }, '2027-01-04', '2027-01-06');
+  const mon = mains(p).find((b) => b.date === '2027-01-04');
+  const tue = mains(p).find((b) => b.date === '2027-01-05');
+  assert.equal(at(mon.start), '2027-01-04 22:30');
+  assert.equal(at(tue.start), '2027-01-05 21:15');
+  assert.match(p.days.get('2027-01-04').tips.join(' '), /1h earlier.*Wednesday/);
+});
+
+test('no easing when the gap is small', () => {
+  const p = plan({ '2027-01-06': 'WD' }, '2027-01-04', '2027-01-06');
+  // WD 07:00 -> wake 05:45 -> bed 22:15: 75 min gap -> half is 37.5, rounded to 45 min
+  assert.equal(at(mains(p).find((b) => b.date === '2027-01-04').start), '2027-01-04 22:45');
+  const late = plan({ '2027-01-06': 'L' }, '2027-01-04', '2027-01-06');
+  assert.equal(at(mains(late).find((b) => b.date === '2027-01-04').start), '2027-01-04 23:30');
+});
