@@ -2,6 +2,7 @@
 
 import { addDays, fmtDuration } from '../dates.js';
 import { buildICS } from '../ics.js';
+import { shiftWindow, POST_NIGHT_UNWIND } from '../planner.js';
 import { defaultState, exportJSON, importJSON } from '../store.js';
 import { esc, onAction, onForm, download, toast } from '../ui.js';
 
@@ -13,6 +14,7 @@ export function render(root, ctx) {
   const s = state.settings;
   const today = ctx.today();
 
+  const defaultUnwind = (t) => (shiftWindow(t, '2027-01-04').kind === 'night' ? POST_NIGHT_UNWIND : state.settings.unwind ?? 60);
   const templateForms = state.templates.map((t, i) => `
     <form class="form template" data-form="template" data-index="${i}">
       <div class="form-row form-row-5">
@@ -22,6 +24,7 @@ export function render(root, ctx) {
         <label>End <input type="time" name="end" value="${esc(t.end)}" required></label>
         <label>Colour <input type="color" name="color" value="${esc(t.color)}"></label>
       </div>
+      <label class="small">Unwind after this shift, min <span class="muted">(empty = the default ${defaultUnwind(t)} min${shiftWindow(t, '2027-01-04').kind === 'night' ? ', then day sleep' : ''})</span> <input type="number" name="unwind" min="0" max="240" step="5" value="${t.unwind ?? ''}" placeholder="${defaultUnwind(t)}"></label>
       <div class="row-end">
         <button type="button" class="btn btn-small btn-ghost btn-danger" data-action="delete-template" data-index="${i}">Delete</button>
         <button class="btn btn-small">Save</button>
@@ -99,7 +102,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.3 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.4 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -139,7 +142,10 @@ export function render(root, ctx) {
       const old = state.templates[i];
       if (code === 'OFF' || state.templates.some((t, j) => j !== i && t.code === code)) return toast('That code is already used');
       ctx.update((st) => {
-        st.templates[i] = { ...old, ...v, code };
+        const { unwind, ...rest } = v;
+        st.templates[i] = { ...old, ...rest, code };
+        if (unwind === '' || unwind === undefined) delete st.templates[i].unwind;
+        else st.templates[i].unwind = Number(unwind);
         if (code !== old.code) {
           // Keep the roster and habit targets pointing at the renamed code.
           for (const [d, c] of Object.entries(st.roster)) if (c === old.code) st.roster[d] = code;

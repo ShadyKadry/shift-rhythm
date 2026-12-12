@@ -48,3 +48,21 @@ test('an applied suggestion rests for a week', () => {
   assert.deepEqual(adviseSleep(s, { ...DEFAULT_SLEEP, adviceApplied: { unwind: now - 2 * day } }, now), []);
   assert.equal(adviseSleep(s, { ...DEFAULT_SLEEP, adviceApplied: { unwind: now - 8 * day } }, now).length, 1);
 });
+
+test('unwind advice for a shift type changes only that shift type', () => {
+  const s = { ...base, count: 4, snoozeRate: 0, hours: 7.5, byShift: [{ code: 'L', name: 'Late', count: 3, fellAsleep: 50 }] };
+  const templates = [{ code: 'L', name: 'Late', unwind: 90 }];
+  const [a] = adviseSleep(s, DEFAULT_SLEEP, Date.now(), templates);
+  assert.equal(a.id, 'unwind-L');
+  assert.equal(a.template, 'L');
+  assert.deepEqual(a.patch, { unwind: 120 });
+  assert.match(a.text, /90 → 120 min \(after Late shifts only\)/);
+});
+
+test('night shifts start from the short post-night unwind; days off get no unwind advice', () => {
+  const night = { ...base, count: 4, snoozeRate: 0, hours: 7.5, byShift: [{ code: 'N', name: 'Night', count: 3, fellAsleep: 50 }] };
+  const [a] = adviseSleep(night, DEFAULT_SLEEP, Date.now(), [{ code: 'N', name: 'Night', start: '22:00', end: '06:00' }]);
+  assert.deepEqual(a.patch, { unwind: 50 });
+  const off = { ...base, count: 4, snoozeRate: 0, hours: 7.5, byShift: [{ code: 'off', name: 'Day off', count: 3, fellAsleep: 50 }] };
+  assert.deepEqual(adviseSleep(off, DEFAULT_SLEEP, Date.now(), []), []);
+});

@@ -62,7 +62,7 @@ export function render(root, ctx) {
       <table class="table"><thead><tr><th>Slept after</th><th class="num">Nights</th><th class="num">Quality</th><th class="num">Hours</th><th class="num">Fall asleep</th><th class="num">Snooze</th></tr></thead>
       <tbody>${sleep.byShift.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.count}</td><td class="num">${one(g.quality)}</td><td class="num">${one(g.hours)}</td><td class="num">${mins(g.fellAsleep)}</td><td class="num">${Math.round(g.snoozeRate * 100)}%</td></tr>`).join('')}</tbody></table>
       <p class="muted small">Worst first.</p>
-      ${adviseSleep(sleep, state.settings).map((a) => `<div class="advice"><p class="small">${esc(a.text)}</p>${a.patch ? `<button class="btn btn-small btn-primary" data-action="apply-advice" data-id="${a.id}" data-patch="${esc(JSON.stringify(a.patch))}">Apply</button>` : ''}</div>`).join('')}`
+      ${adviseSleep(sleep, state.settings, Date.now(), state.templates).map((a) => `<div class="advice"><p class="small">${esc(a.text)}</p>${a.patch ? `<button class="btn btn-small btn-primary" data-action="apply-advice" data-id="${a.id}" data-template="${esc(a.template || '')}" data-patch="${esc(JSON.stringify(a.patch))}">Apply</button>` : ''}</div>`).join('')}`
     : '<p class="muted small">Answer “How did you sleep?” on the Today screen each morning. After a week or two this shows which shifts wreck your sleep.</p>';
 
   root.innerHTML = `
@@ -108,7 +108,9 @@ export function render(root, ctx) {
 
   onAction(root, {
     'apply-advice': (el) => ctx.update((s) => {
-      Object.assign(s.settings, JSON.parse(el.dataset.patch));
+      const patch = JSON.parse(el.dataset.patch);
+      const tpl = el.dataset.template && s.templates.find((t) => t.code === el.dataset.template);
+      Object.assign(tpl || s.settings, patch);
       s.settings.adviceApplied = { ...s.settings.adviceApplied, [el.dataset.id]: Date.now() };
     }, 'Sleep rules updated. Tonight’s plan uses them.'),
     delete: (el) => {

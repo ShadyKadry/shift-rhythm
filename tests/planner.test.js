@@ -103,3 +103,23 @@ test('no easing when the gap is small', () => {
   const late = plan({ '2027-01-06': 'L' }, '2027-01-04', '2027-01-06');
   assert.equal(at(mains(late).find((b) => b.date === '2027-01-04').start), '2027-01-04 23:30');
 });
+
+test('a shift type can have its own unwind time', () => {
+  const templates = DEFAULT_TEMPLATES.map((t) => (t.code === 'L' ? { ...t, unwind: 120 } : t));
+  // Late ends 22:00, +30 commute +120 unwind = bed no earlier than 00:30.
+  const plan = buildPlan({ roster: { '2027-01-05': 'L', '2027-01-06': 'L' }, templates }, '2027-01-05', '2027-01-06');
+  const lateEnd = plan.shifts[0].end;
+  const night = plan.sleeps.find((b) => b.type === 'main' && b.start > lateEnd);
+  assert.equal(night.start - lateEnd, 150);
+  // Without the override, the general 60 min applies: bed at the preferred 23:30.
+  const plain = buildPlan({ roster: { '2027-01-05': 'L', '2027-01-06': 'L' } }, '2027-01-05', '2027-01-06');
+  assert.equal(plain.sleeps.find((b) => b.type === 'main' && b.start > lateEnd).start % 1440, 1410);
+});
+
+test('a night shift type with its own unwind delays day sleep', () => {
+  const templates = DEFAULT_TEMPLATES.map((t) => (t.code === 'N' ? { ...t, unwind: 50 } : t));
+  const plan = buildPlan({ roster: { '2027-01-05': 'N', '2027-01-06': 'N' }, templates }, '2027-01-05', '2027-01-07');
+  const end = plan.shifts[0].end;
+  const day = plan.sleeps.find((b) => b.start > end);
+  assert.equal(day.start - end, 30 + 50);
+});

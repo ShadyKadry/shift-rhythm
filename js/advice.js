@@ -3,6 +3,7 @@
 // data, changes one setting by 30 minutes, and has caps.
 
 import { fmtDuration } from './dates.js';
+import { shiftWindow, POST_NIGHT_UNWIND } from './planner.js';
 
 const MIN_NIGHTS_GROUP = 3;
 const MIN_NIGHTS_TOTAL = 5;
@@ -11,24 +12,32 @@ const CAPS = { unwind: 150, sleepNeed: 540, windDown: 120 };
 /**
  * @param summary  result of checkins.summarize()
  * @param settings state.settings
- * @returns [{ id, text, patch? }] where patch is a partial settings object
+ * @param templates state.templates, so unwind advice can target one shift type
+ * @returns [{ id, text, patch?, template? }]: patch is a partial settings object,
+ *          or, when template (a shift code) is set, a partial shift type
  */
-export function adviseSleep(summary, settings, now = Date.now()) {
-  const all = rawAdvice(summary, settings);
+export function adviseSleep(summary, settings, now = Date.now(), templates = []) {
+  const all = rawAdvice(summary, settings, templates);
   // After applying a suggestion, give it a week of new nights before suggesting it again.
   const applied = settings.adviceApplied || {};
   return all.filter((a) => !(applied[a.id] > now - 7 * 86_400_000));
 }
 
-function rawAdvice(summary, settings) {
+function rawAdvice(summary, settings, templates) {
   const out = [];
   const worst = summary.byShift?.[0];
 
-  if (worst && worst.count >= MIN_NIGHTS_GROUP && worst.fellAsleep >= 40 && settings.unwind < CAPS.unwind) {
-    const next = Math.min(CAPS.unwind, settings.unwind + 30);
+  // Unwind after a specific shift type changes only that type; after days off, the global setting.
+  // Days off have no "getting home" to unwind from, so no unwind advice for them.
+  const tpl = worst && templates.find((t) => t.code === worst.code);
+  const isNight = Boolean(tpl?.start && tpl?.end) && shiftWindow(tpl, '2027-01-04').kind === 'night';
+  const unwindNow = tpl?.unwind ?? (isNight ? POST_NIGHT_UNWIND : settings.unwind);
+  if (worst && worst.code !== 'off' && worst.count >= MIN_NIGHTS_GROUP && worst.fellAsleep >= 40 && unwindNow < CAPS.unwind) {
+    const next = Math.min(CAPS.unwind, unwindNow + 30);
     out.push({
-      id: 'unwind',
-      text: `After ${worst.name.toLowerCase() === 'day off' ? 'days off' : `${worst.name} shifts`} it takes you ~${Math.round(worst.fellAsleep)} min to fall asleep. More time between getting home and bed usually helps: ${settings.unwind} → ${next} min.`,
+      id: tpl ? `unwind-${tpl.code}` : 'unwind',
+      ...(tpl ? { template: tpl.code } : {}),
+      text: `After ${worst.name.toLowerCase() === 'day off' ? 'days off' : `${worst.name} shifts`} it takes you ~${Math.round(worst.fellAsleep)} min to fall asleep. More time between getting home and bed usually helps: ${unwindNow} → ${next} min${tpl ? ` (after ${tpl.name} shifts only)` : ''}.`,
       patch: { unwind: next },
     });
   }
