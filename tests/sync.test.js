@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, decide, loadConfig, saveConfig, validGistId, GIST_FILE } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, GIST_FILE } from '../js/sync.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
 function fakeGitHub({ status = 200, truncated = false } = {}) {
@@ -74,4 +74,27 @@ test('gist id validation', () => {
   assert.ok(validGistId(' 0123456789abcdef0123456789abcdef '));
   assert.ok(!validGistId('not-a-gist'));
   assert.ok(!validGistId(''));
+});
+
+test('with a passphrase, the gist holds only ciphertext', async () => {
+  const gh = fakeGitHub();
+  const secret = { version: 1, updatedAt: 5, people: [{ name: 'Lena' }] };
+  const id = await createGist('tok', secret, gh.fetchImpl, 'correct horse');
+  const stored = gh.gists.get(id);
+  assert.ok(!stored.includes('Lena'));
+  assert.equal(JSON.parse(stored).cipher, 'AES-256-GCM');
+  assert.equal(await gistIsEncrypted(id, null, gh.fetchImpl), true);
+  assert.deepEqual(await pullGist(id, null, gh.fetchImpl, 'correct horse'), secret);
+  await assert.rejects(pullGist(id, null, gh.fetchImpl), (e) => e.code === 'locked');
+  await assert.rejects(pullGist(id, null, gh.fetchImpl, 'wrong'), (e) => e.code === 'wrong-passphrase');
+  await pushGist('tok', id, { ...secret, updatedAt: 6 }, gh.fetchImpl, 'correct horse');
+  assert.equal((await pullGist(id, null, gh.fetchImpl, 'correct horse')).updatedAt, 6);
+});
+
+test('pullGistInfo reports whether the gist was encrypted', async () => {
+  const gh = fakeGitHub();
+  const id = await createGist('tok', { version: 1, updatedAt: 1 }, gh.fetchImpl);
+  assert.equal((await pullGistInfo(id, null, gh.fetchImpl, 'pw')).encrypted, false);
+  await pushGist('tok', id, { version: 1, updatedAt: 2 }, gh.fetchImpl, 'pw');
+  assert.deepEqual(await pullGistInfo(id, null, gh.fetchImpl, 'pw'), { data: { version: 1, updatedAt: 2 }, encrypted: true });
 });

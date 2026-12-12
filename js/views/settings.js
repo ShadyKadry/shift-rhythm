@@ -108,6 +108,26 @@ export function render(root, ctx) {
   else docs.href = 'docs/SLEEP-RULES.md';
 
   onForm(root, {
+    'pass-set': async (v, form) => {
+      if (v.passphrase !== v.repeat) return toast('The two passphrases don’t match');
+      const button = form.querySelector('button');
+      button.disabled = true;
+      button.textContent = 'Encrypting…';
+      try {
+        await ctx.sync.setPassphrase(v.passphrase, { reencrypt: true });
+        ctx.render();
+        toast('Synced data is now encrypted. Enter the passphrase on your other devices.');
+      } catch (err) {
+        button.disabled = false;
+        button.textContent = 'Try again';
+        toast(`Couldn’t encrypt: ${err.message}`);
+      }
+    },
+    'pass-unlock': async (v) => {
+      await ctx.sync.setPassphrase(v.passphrase);
+      ctx.render();
+      if (!ctx.sync.status.locked) toast('Unlocked and synced');
+    },
     sleep: (v) => ctx.update((st) => {
       const { sleepNeedHours, ...rest } = v;
       Object.assign(st.settings, rest, { sleepNeed: Math.round(sleepNeedHours * 60) });
@@ -135,7 +155,7 @@ export function render(root, ctx) {
       button.disabled = true;
       button.textContent = 'Connecting…';
       try {
-        await ctx.sync.connect(v.token, v.gistId);
+        await ctx.sync.connect(v.token, v.gistId, v.passphrase || '');
         ctx.render();
         toast('Sync is on');
       } catch (err) {
@@ -166,6 +186,16 @@ export function render(root, ctx) {
       download(`shift-rhythm-backup-${today}.json`, exportJSON(state));
     },
     'sync-now': () => ctx.sync.now(),
+    'pass-remove': async () => {
+      if (!confirm('Remove the passphrase? The synced data will be stored unencrypted again, and other devices need the passphrase removed too.')) return;
+      try {
+        await ctx.sync.setPassphrase('', { reencrypt: true });
+        ctx.render();
+        toast('Passphrase removed. Remove it on your other devices too.');
+      } catch (err) {
+        toast(`Couldn’t remove it: ${err.message}`);
+      }
+    },
     'sync-off': () => {
       if (!confirm('Stop syncing on this device? Your data stays here and in the gist.')) return;
       ctx.sync.disconnect();
@@ -217,11 +247,13 @@ function syncCard(ctx) {
   if (ctx.readOnly) return '';
   const cfg = ctx.sync.config();
   const st = ctx.sync.status;
-  const privacy = `<p class="muted small">Your data (shifts, sleep log, friends' names, goals) is stored in a <strong>secret gist</strong> on your GitHub account. Secret gists aren't listed or searchable, but anyone with the link can read them. The token never leaves this device and is not part of backups.</p>`;
+  const privacy = cfg?.passphrase
+    ? `<p class="muted small">The gist holds only encrypted data (AES-256-GCM). Without the passphrase, the gist link shows nothing readable. The token and passphrase stay on this device and are not part of backups. <strong>If you forget the passphrase, the synced copy can't be recovered</strong> (each device's own copy is still there).</p>`
+    : `<p class="muted small">Your data (shifts, sleep log, friends' names, goals) is stored in a <strong>secret gist</strong> on your GitHub account. Secret gists aren't listed or searchable, but anyone with the link can read them unless you set a passphrase. The token never leaves this device and is not part of backups.</p>`;
 
   if (cfg) {
     const base = `${location.origin}${location.pathname}`;
-    const tvLink = `${base}?gist=${cfg.gistId}#/tv`;
+    const tvLink = `${base}?gist=${cfg.gistId}#/tv${cfg.passphrase ? `?key=${encodeURIComponent(cfg.passphrase)}` : ''}`;
     const status = st.busy ? 'Syncing…'
       : st.error ? `<span class="warn-text">Last attempt failed: ${esc(st.error)}</span>`
       : st.lastOk ? `Last synced ${ago(st.lastOk)}.` : 'Connected.';
@@ -233,8 +265,9 @@ function syncCard(ctx) {
         <button class="btn btn-primary" data-action="sync-now">Sync now</button>
         <button class="btn btn-ghost btn-danger" data-action="sync-off">Turn off on this device</button>
       </div>
+      ${passphraseSection(cfg, st)}
       <h3>TV link (read-only, no token)</h3>
-      <p class="muted small">Open this once in the Fire TV's Silk browser and bookmark it. It shows the TV view with your synced data and refreshes every 5 minutes.</p>
+      <p class="muted small">Open this once in the Fire TV's Silk browser and bookmark it. It shows the TV view with your synced data and refreshes every 5 minutes.${cfg.passphrase ? ' The link contains your passphrase after the <code>#</code> (browsers never send that part to a server); the TV remembers it, so only share it with your own devices.' : ''}</p>
       <div class="copy-row"><input readonly data-tv-link value="${esc(tvLink)}" aria-label="TV link"><button class="btn btn-small" data-action="copy-tv">Copy</button></div>
       ${privacy}
     </section>`;
@@ -251,8 +284,36 @@ function syncCard(ctx) {
     <form class="form" data-form="sync-connect" autocomplete="off">
       <label>GitHub token <input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="ghp_…"></label>
       <label>Gist id <span class="muted">(only on your second, third… device)</span> <input name="gistId" spellcheck="false" placeholder="leave empty on the first device"></label>
+      <label>Passphrase <span class="muted">(recommended: encrypts the synced data; use the same one on every device)</span> <input type="password" name="passphrase" autocomplete="new-password" spellcheck="false" placeholder="optional"></label>
       <button class="btn btn-primary">Connect</button>
     </form>
     ${privacy}
   </section>`;
+}
+
+function passphraseSection(cfg, st) {
+  if (st.locked) {
+    return `<h3>Unlock synced data</h3>
+      <p class="small warn-text">The synced data is locked with a passphrase this device doesn't have (or it changed on another device).</p>
+      <form class="form" data-form="pass-unlock" autocomplete="off">
+        <label>Passphrase <input type="password" name="passphrase" required autocomplete="current-password" spellcheck="false"></label>
+        <button class="btn btn-primary">Unlock and sync</button>
+      </form>`;
+  }
+  const form = (label, button) => `<form class="form" data-form="pass-set" autocomplete="off">
+      <label>${label} <input type="password" name="passphrase" required minlength="8" autocomplete="new-password" spellcheck="false"></label>
+      <label>Same again <input type="password" name="repeat" required autocomplete="new-password" spellcheck="false"></label>
+      <button class="btn">${button}</button>
+    </form>`;
+  if (cfg.passphrase) {
+    return `<h3>Passphrase <span class="pill pill-ok">encrypted</span></h3>
+      <details><summary class="small">Change or remove the passphrase</summary>
+        ${form('New passphrase', 'Change passphrase')}
+        <p class="muted small">After a change, enter the new one on your other devices (they'll ask) and re-copy the TV link.</p>
+        <button class="btn btn-small btn-ghost btn-danger" data-action="pass-remove">Remove passphrase</button>
+      </details>`;
+  }
+  return `<h3>Passphrase <span class="pill">not set</span></h3>
+    <p class="muted small">Encrypt the synced data so the gist link alone shows nothing readable. Your other devices will ask for the passphrase once.</p>
+    ${form('Passphrase (8+ characters)', 'Encrypt synced data')}`;
 }

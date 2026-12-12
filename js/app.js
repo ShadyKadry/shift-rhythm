@@ -20,6 +20,17 @@ const params = new URLSearchParams(location.search);
 // Neither ever saves, so this device's own data is untouched.
 const DEMO = params.has('demo');
 const READ_ONLY_GIST = sync.validGistId(params.get('gist')) ? params.get('gist').trim() : null;
+// An encrypted TV link carries the passphrase after the # (never sent to any
+// server). Remember it on this device, then drop it from the address bar.
+const TV_KEY_STORE = READ_ONLY_GIST ? `shift-rhythm:tvkey:${READ_ONLY_GIST}` : null;
+if (READ_ONLY_GIST) {
+  const [path, query = ''] = location.hash.split('?');
+  const key = new URLSearchParams(query).get('key');
+  if (key) {
+    localStorage.setItem(TV_KEY_STORE, key);
+    history.replaceState(null, '', `${location.pathname}${location.search}${path}`);
+  }
+}
 const EPHEMERAL = DEMO || Boolean(READ_ONLY_GIST);
 const state = DEMO ? demoState(localTodayISO()) : READ_ONLY_GIST ? defaultState() : load();
 const persist = (s) => { if (!EPHEMERAL) save(s); };
@@ -33,7 +44,13 @@ const currentRoute = () => {
 };
 
 // ---- Sync ------------------------------------------------------------------
-const syncStatus = { busy: false, lastOk: null, error: null };
+const syncStatus = { busy: false, lastOk: null, error: null, locked: false };
+
+/** Error text that says what to do, for the cases a passphrase causes. */
+const syncMessage = (err) => ({
+  locked: 'The synced data is locked with a passphrase. Enter it under Settings → Sync.',
+  'wrong-passphrase': 'Wrong passphrase for the synced data. Enter the current one under Settings → Sync.',
+}[err.code] || err.message);
 let pushTimer = null;
 
 function schedulePush() {
@@ -48,22 +65,33 @@ async function syncNow({ quiet = false } = {}) {
   if (EPHEMERAL || !config || syncStatus.busy) return;
   syncStatus.busy = true;
   try {
-    const remote = await sync.pullGist(config.gistId, config.token);
+    const { data: remote, encrypted } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
+    if (config.passphrase && !encrypted) {
+      // The passphrase was removed on another device: follow it instead of
+      // silently encrypting again with the old one.
+      delete config.passphrase;
+      sync.saveConfig(config);
+      toast('The passphrase was removed on another device, so this device stopped encrypting too.');
+    }
     const action = sync.decide(state, remote);
     if (action === 'pull') {
       replaceState(migrate(remote));
       if (!quiet) toast('Synced: loaded newer data from your other device');
     } else if (action === 'push') {
-      await sync.pushGist(config.token, config.gistId, state);
+      await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase);
       if (!quiet) toast('Synced: uploaded this device’s changes');
     } else if (!quiet) {
       toast('Already in sync');
     }
     syncStatus.lastOk = Date.now();
     syncStatus.error = null;
+    syncStatus.locked = false;
   } catch (err) {
-    syncStatus.error = err.message;
-    if (!quiet) toast(`Sync failed: ${err.message}`);
+    // Nothing is uploaded after a failed read, so a device with the wrong (or
+    // no) passphrase can never overwrite the encrypted copy.
+    syncStatus.error = syncMessage(err);
+    syncStatus.locked = ['locked', 'wrong-passphrase'].includes(err.code);
+    if (!quiet || syncStatus.locked) toast(`Sync failed: ${syncStatus.error}`);
     console.warn('Sync failed', err);
   } finally {
     syncStatus.busy = false;
@@ -109,26 +137,53 @@ const ctx = {
     config: () => sync.loadConfig(),
     now: () => syncNow(),
     /** Connects with a token; creates a gist unless an existing id is given. */
-    async connect(token, existingId) {
+    async connect(token, existingId, passphrase = '') {
       let gistId = existingId?.trim();
       if (gistId) {
         // Joining an existing gist: always take the synced copy, so a device
         // with stale or test data can never overwrite the real one.
         if (!sync.validGistId(gistId)) throw new Error('That doesn’t look like a gist id.');
-        const remote = migrate(await sync.pullGist(gistId, token));
-        sync.saveConfig({ token, gistId });
+        let remote;
+        try {
+          remote = migrate(await sync.pullGist(gistId, token, fetch, passphrase));
+        } catch (err) {
+          throw new Error(syncMessage(err).replace(' under Settings → Sync', ' in the form'));
+        }
+        sync.saveConfig({ token, gistId, passphrase });
         replaceState(remote);
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
       } else {
         state.updatedAt ||= Date.now();
         persist(state);
-        gistId = await sync.createGist(token, state);
-        sync.saveConfig({ token, gistId });
+        gistId = await sync.createGist(token, state, fetch, passphrase);
+        sync.saveConfig({ token, gistId, passphrase });
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
       }
       return gistId;
+    },
+    /**
+     * Sets the passphrase on this device. With reencrypt, uploads this device's
+     * data under the new passphrase (or unencrypted if empty); other devices then
+     * need the new one. Without it, just unlocks and syncs.
+     */
+    async setPassphrase(passphrase, { reencrypt = false } = {}) {
+      const config = sync.loadConfig();
+      if (!config) return;
+      if (reencrypt) {
+        // Take in any newer data from other devices first, so nothing is lost.
+        await syncNow({ quiet: true });
+        if (syncStatus.error) throw new Error(syncStatus.error);
+        state.updatedAt = Date.now();
+        persist(state);
+        await sync.pushGist(config.token, config.gistId, state, fetch, passphrase);
+      }
+      sync.saveConfig({ ...config, passphrase });
+      syncStatus.locked = false;
+      syncStatus.error = null;
+      await syncNow({ quiet: reencrypt });
+      if (reencrypt) syncStatus.lastOk = Date.now();
     },
     disconnect() {
       sync.saveConfig(null);
@@ -179,9 +234,10 @@ syncNow({ quiet: true });
 if (READ_ONLY_GIST) {
   const refresh = async () => {
     try {
-      replaceState(migrate(await sync.pullGist(READ_ONLY_GIST)));
+      replaceState(migrate(await sync.pullGist(READ_ONLY_GIST, null, fetch, localStorage.getItem(TV_KEY_STORE) || '')));
     } catch (err) {
-      toast(`Couldn’t load synced data: ${err.message}`);
+      const hint = err.code ? 'This TV link needs the passphrase. Open the TV link copied from Settings → Sync once.' : err.message;
+      toast(`Couldn’t load synced data: ${hint}`);
     }
   };
   refresh();

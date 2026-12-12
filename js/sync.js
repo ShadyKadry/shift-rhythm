@@ -7,7 +7,12 @@
 // - A read-only TV link (?gist=<id>#/tv) loads the same gist without a token.
 //   Secret gists are unlisted, not private: anyone with the id can read them.
 //
+// - Optional passphrase: the gist then holds only an AES-GCM envelope (see
+//   crypto.js). The passphrase, like the token, stays on the device.
+//
 // The network functions take `fetchImpl` so tests can run without GitHub.
+
+import { encryptJSON, decryptJSON, isEncrypted } from './crypto.js';
 
 export const GIST_FILE = 'shift-rhythm.json';
 const API = 'https://api.github.com';
@@ -45,14 +50,14 @@ async function call(fetchImpl, url, init) {
   return res.json();
 }
 
-/** What gets uploaded: the whole state, which never contains the token. */
-const payload = (state) => JSON.stringify(state);
+/** What gets uploaded: the whole state (never the token), encrypted if a passphrase is set. */
+const payload = async (state, passphrase) => JSON.stringify(passphrase ? await encryptJSON(state, passphrase) : state);
 
-export async function createGist(token, state, fetchImpl = fetch) {
+export async function createGist(token, state, fetchImpl = fetch, passphrase = '') {
   const body = {
     description: 'Shift Rhythm sync data (secret gist, created by the app)',
     public: false,
-    files: { [GIST_FILE]: { content: payload(state) } },
+    files: { [GIST_FILE]: { content: await payload(state, passphrase) } },
   };
   const gist = await call(fetchImpl, `${API}/gists`, {
     method: 'POST', headers: { ...headers(token), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -60,22 +65,43 @@ export async function createGist(token, state, fetchImpl = fetch) {
   return gist.id;
 }
 
-export async function pushGist(token, gistId, state, fetchImpl = fetch) {
+export async function pushGist(token, gistId, state, fetchImpl = fetch, passphrase = '') {
   await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, {
     method: 'PATCH',
     headers: { ...headers(token), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ files: { [GIST_FILE]: { content: payload(state) } } }),
+    body: JSON.stringify({ files: { [GIST_FILE]: { content: await payload(state, passphrase) } } }),
   });
 }
 
-/** Returns the parsed state stored in the gist (token optional for reading). */
-export async function pullGist(gistId, token, fetchImpl = fetch) {
+/**
+ * Returns the state stored in the gist (token optional for reading).
+ * Encrypted gists need the passphrase; without it this throws an error with code 'locked'.
+ */
+export async function pullGist(gistId, token, fetchImpl = fetch, passphrase = '') {
+  return (await pullGistInfo(gistId, token, fetchImpl, passphrase)).data;
+}
+
+/** Like pullGist, but also says whether the gist was encrypted: { data, encrypted }. */
+export async function pullGistInfo(gistId, token, fetchImpl = fetch, passphrase = '') {
   const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
   const file = gist.files?.[GIST_FILE];
   if (!file) throw new Error(`That gist has no ${GIST_FILE} file.`);
   // Large files are truncated in the API response; fetch the raw copy then.
   const text = file.truncated ? await (await fetchImpl(file.raw_url)).text() : file.content;
-  return JSON.parse(text);
+  const data = JSON.parse(text);
+  if (!isEncrypted(data)) return { data, encrypted: false };
+  return { data: await decryptJSON(data, passphrase), encrypted: true };
+}
+
+/** True if the gist's data is passphrase-encrypted (reads the gist). */
+export async function gistIsEncrypted(gistId, token, fetchImpl = fetch) {
+  try {
+    await pullGist(gistId, token, fetchImpl);
+    return false;
+  } catch (err) {
+    if (err.code === 'locked') return true;
+    throw err;
+  }
 }
 
 /** 'pull' if the remote copy is newer, 'push' if the local one is, else 'same'. */
