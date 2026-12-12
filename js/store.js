@@ -30,6 +30,8 @@ export function defaultState() {
     people: [],        // { id, name, everyDays, lastContact, contacts, notes }
     goals: [],         // { id, title, area, outcome, quarterFocus, done, createdAt }
     reviews: [],       // { id, date, wins, slipped, focus, reachOut, energy }
+    checkins: {},      // { "2027-01-04": { quality 1-5, hours, fellAsleep (min), snoozed } }
+    repertoire: [],    // { id, title, artist, status: learning|playable|polished, bpm, notes }
   };
 }
 
@@ -40,7 +42,7 @@ export function migrate(doc) {
   }
   const base = defaultState();
   const merged = { ...base, ...doc, settings: { ...base.settings, ...doc.settings } };
-  for (const key of ['templates', 'habits', 'people', 'goals', 'reviews']) {
+  for (const key of ['templates', 'habits', 'people', 'goals', 'reviews', 'repertoire']) {
     if (!Array.isArray(merged[key])) throw new Error(`Backup field "${key}" is not a list.`);
   }
   return merged;

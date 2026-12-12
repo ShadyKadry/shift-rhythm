@@ -10,6 +10,7 @@ export function formValues(form) {
     if (!el.name) continue;
     if (el.type === 'number') out[el.name] = el.value === '' ? null : Number(el.value);
     else if (el.type === 'checkbox') out[el.name] = el.checked;
+    else if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; }
     else out[el.name] = el.value.trim();
   }
   return out;
