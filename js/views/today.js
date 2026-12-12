@@ -27,6 +27,10 @@ export function render(root, ctx) {
   const hasRoster = Array.from({ length: 14 }, (_, k) => addDays(today, k)).some((d) => state.roster[d]);
   const lastReview = state.reviews[0]?.date;
   const reviewDue = !lastReview || daysBetween(lastReview, today) >= 7;
+  // Data lives only in this browser: nudge for a backup every 2 weeks, unless sync covers it.
+  const lastBackup = state.settings.lastBackupAt;
+  const backupDue = !ctx.readOnly && !ctx.sync.config() && Object.keys(state.roster).length > 0
+    && (!lastBackup || Date.now() - lastBackup > 14 * 86_400_000);
   // Morning check-in: offered once the sleep that ends today is over.
   const wokeFrom = plan.sleeps.filter((s) => (s.type === 'main' || s.type === 'day') && isoOfAbs(s.end) === today && s.end <= now).pop();
   const checkin = state.checkins?.[today];
@@ -112,6 +116,12 @@ export function render(root, ctx) {
         <h2>People</h2>
         ${peopleHtml}
       </section>
+
+      ${backupDue ? `<section class="card">
+        <h2>Back up your data</h2>
+        <p class="small">${lastBackup ? 'Your last backup is over two weeks old.' : 'You haven’t made a backup yet.'} Everything lives only in this browser; clearing site data or losing the phone would wipe it.</p>
+        <div class="buttons"><a class="btn btn-primary" href="#/settings">Back up or turn on sync</a></div>
+      </section>` : ''}
 
       ${reviewDue ? `<section class="card card-accent">
         <h2>Weekly review</h2>
