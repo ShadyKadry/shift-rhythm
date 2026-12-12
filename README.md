@@ -13,9 +13,9 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 | Screen | What you get |
 |--------|--------------|
 | **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
-| **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. |
-| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type, a metronome that logs guitar practice, and a song repertoire. |
-| **People** | How often you want to see each person, who's overdue, and free 3h+ windows in the next two weeks. |
+| **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
+| **People** | How often you want to see each person, who's overdue, free 3h+ windows in the next two weeks, and a ready-to-paste "here's when I'm free" message for WhatsApp. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
 | **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`), or a read-only synced TV link. |
 | **Settings** | Sleep rules, shift types, theme, backup/restore, calendar export, and optional sync between devices. |
@@ -66,6 +66,9 @@ js/
   ics-import.js   roster import from .ics (pure, tested)
   checkins.js     sleep check-in stats (pure, tested)
   advice.js       settings suggestions from check-ins (pure, tested)
+  availability.js free-times message (pure, tested)
+  stretch.js      stretching routines and timing (pure, tested)
+  hours.js        monthly hours, Berlin holidays, Easter (pure, tested)
   sync.js         optional GitHub Gist sync (tested against a fake API)
   dates.js        date/time helpers
   components.js   shared HTML (timeline, chips)
@@ -88,6 +91,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [ ] Wind-down notifications (the calendar export's reminders cover this for now)
 - [x] Suggest sleep-rule changes from check-in data (v1.2)
 - [ ] Per-shift-type sleep rules (e.g. a longer unwind only after Lates)
+- [x] Shareable free-times message, guided stretching, monthly hours summary (v1.3)
 - [ ] End-to-end encryption for synced data (passphrase), so the gist link alone isn't enough to read it
 
 ## Changelog

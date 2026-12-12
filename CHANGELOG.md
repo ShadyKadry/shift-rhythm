@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-12)
+
+### Added
+- **Share when you're free** (People): a ready-to-paste message listing your free times for the next 14 days, optionally weekends or evenings only and addressed to one person. Copy, or Share on phones. Times already past are never offered.
+- **Guided stretching** (Habits): three routines (5 min at the desk, 10 min wind-down, 15 min full body) with a countdown, cues, a beep between steps and the screen kept awake. Finished minutes are added to the Stretching habit.
+- **Hours this month** (Roster): scheduled hours from the roster, split into night (20–06), Sunday and Berlin public-holiday hours (Dec 24/31 from 14:00), with a copyable summary. Shifts count toward the month they start in.
+
 ## 1.2.0 (2026-12-12)
 
 ### Added

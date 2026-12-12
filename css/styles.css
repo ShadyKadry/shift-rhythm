@@ -260,6 +260,31 @@ h3 { margin: 0.75rem 0 0.25rem; }
 .advice { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.75rem; margin-top: 0.5rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .advice p { margin: 0; }
 
+/* Stats */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.75rem; margin: 0.25rem 0 0.5rem; }
+.stats > div { display: grid; gap: 0.1rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: var(--surface-2); }
+.stat { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: pre; }
+
+/* Stretching */
+.routines { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0.5rem 0; }
+.routine {
+  display: grid; gap: 0.25rem; justify-items: start; text-align: left; padding: 0.75rem; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; cursor: pointer;
+}
+.routine:hover { border-color: var(--accent); }
+.stretch-live { text-align: center; }
+.stretch-live .row { text-align: left; }
+.stretch-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin: 0.25rem 0 1rem; }
+.stretch-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s linear; }
+.stretch-name { font-size: 1.4rem; font-weight: 700; margin: 0.25rem 0; }
+.stretch-time { font-size: 3.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 0; line-height: 1.1; }
+.stretch-cue { color: var(--muted); max-width: 32rem; margin: 0.5rem auto; }
+.stretch-live .buttons { justify-content: center; margin-top: 0.75rem; }
+
+/* Share */
+.share-text { margin: 0.6rem 0; font-size: 0.9rem; line-height: 1.45; }
+
 /* Sync */
 .copy-row { display: flex; gap: 0.5rem; }
 .copy-row input { font-family: ui-monospace, monospace; font-size: 0.8rem; }

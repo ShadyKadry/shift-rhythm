@@ -1,14 +1,14 @@
 // Offline support: network first (always fresh when online), cache as fallback.
 // Bump VERSION whenever any file below changes so phones pick up the update.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const CACHE = `shift-rhythm-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/app.js', 'js/store.js', 'js/dates.js', 'js/planner.js', 'js/habits.js', 'js/people.js',
-  'js/ics.js', 'js/ics-import.js', 'js/checkins.js', 'js/sync.js', 'js/advice.js', 'js/ui.js', 'js/components.js', 'js/demo.js',
+  'js/ics.js', 'js/ics-import.js', 'js/checkins.js', 'js/sync.js', 'js/advice.js', 'js/availability.js', 'js/stretch.js', 'js/hours.js', 'js/ui.js', 'js/components.js', 'js/demo.js',
   'js/views/today.js', 'js/views/roster.js', 'js/views/habits.js', 'js/views/people.js',
-  'js/views/goals.js', 'js/views/settings.js', 'js/views/tv.js', 'js/views/practice.js',
+  'js/views/goals.js', 'js/views/settings.js', 'js/views/tv.js', 'js/views/practice.js', 'js/views/stretch-player.js',
 ];
 
 self.addEventListener('install', (event) => {
