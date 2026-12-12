@@ -7,7 +7,7 @@ import { addDays } from './dates.js';
 export function demoState(today) {
   const s = defaultState();
   const pattern = ['E', 'E', 'L', 'L', null, null, 'N', 'N', null, null, 'WD', 'WN', null, null];
-  for (let k = -14; k < 42; k++) {
+  for (let k = -28; k < 42; k++) {
     const code = pattern[((k % 14) + 14) % 14];
     if (code) s.roster[addDays(today, k)] = code;
   }
@@ -21,7 +21,7 @@ export function demoState(today) {
     if (k % 2 === 0) s.habitLog[iso][guitar.id] = 30;
   }
   // Check-ins: sleep after Late shifts is worse, so the Sleep table has a story to tell.
-  for (let k = 0; k <= 14; k++) {
+  for (let k = 0; k <= 28; k++) {
     const iso = addDays(today, -k);
     const after = s.roster[addDays(iso, -1)];
     const bad = after === 'L' || after === 'N';
