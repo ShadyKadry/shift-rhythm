@@ -82,12 +82,14 @@ export function render(root, ctx) {
         </select></label>
         <button class="btn">Apply</button>
       </form>
-      <p class="small"><a href="#/tv">Open TV view</a> <span class="muted">for a tablet or Fire TV. Data lives per device, so import a backup there first.</span></p>
+      <p class="small"><a href="#/tv">Open TV view</a> <span class="muted">for a tablet or Fire TV. With sync on, use the TV link below instead.</span></p>
     </section>
+
+    ${syncCard(ctx)}
 
     <section class="card">
       <h2>Your data</h2>
-      <p class="muted small">Everything stays in this browser. Nothing is sent anywhere. Export regularly.</p>
+      <p class="muted small">Everything stays in this browser unless you turn on sync. ${s.lastBackupAt ? `Last backup: ${esc(new Date(s.lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}.` : 'No backup yet.'}</p>
       <div class="buttons">
         <button class="btn btn-primary" data-action="export">Export backup (.json)</button>
         <label class="btn">Import backup<input type="file" accept="application/json,.json" data-import hidden></label>
@@ -97,7 +99,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.1 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.2 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -127,6 +129,21 @@ export function render(root, ctx) {
         }
       }, 'Shift type saved');
     },
+    'sync-connect': async (v, form) => {
+      if (v.gistId && !confirm('Joining replaces everything on this device with the synced data. Continue?')) return;
+      const button = form.querySelector('button');
+      button.disabled = true;
+      button.textContent = 'Connecting…';
+      try {
+        await ctx.sync.connect(v.token, v.gistId);
+        ctx.render();
+        toast('Sync is on');
+      } catch (err) {
+        button.disabled = false;
+        button.textContent = 'Connect';
+        toast(`Couldn’t connect: ${err.message}`);
+      }
+    },
     'add-template': (v) => {
       const code = v.code.toUpperCase();
       if (code === 'OFF' || state.templates.some((t) => t.code === code)) return toast('That code is already used');
@@ -144,7 +161,27 @@ export function render(root, ctx) {
         for (const [d, c] of Object.entries(st.roster)) if (c === t.code) delete st.roster[d];
       }, 'Deleted');
     },
-    export: () => download(`shift-rhythm-backup-${today}.json`, exportJSON(state)),
+    export: () => {
+      ctx.update((st) => { st.settings.lastBackupAt = Date.now(); });
+      download(`shift-rhythm-backup-${today}.json`, exportJSON(state));
+    },
+    'sync-now': () => ctx.sync.now(),
+    'sync-off': () => {
+      if (!confirm('Stop syncing on this device? Your data stays here and in the gist.')) return;
+      ctx.sync.disconnect();
+      ctx.render();
+      toast('Sync turned off on this device');
+    },
+    'copy-tv': async () => {
+      const link = root.querySelector('[data-tv-link]').value;
+      try {
+        await navigator.clipboard.writeText(link);
+        toast('TV link copied');
+      } catch {
+        root.querySelector('[data-tv-link]').select();
+        toast('Select and copy the link');
+      }
+    },
     ics: () => {
       const plan = ctx.plan(today, addDays(today, 59));
       download(`shift-rhythm-${today}.ics`, buildICS(plan, today, addDays(today, 59)), 'text/calendar');
@@ -166,4 +203,56 @@ export function render(root, ctx) {
       toast(`Import failed: ${err.message}`);
     }
   });
+}
+
+function ago(ms) {
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+}
+
+function syncCard(ctx) {
+  if (ctx.readOnly) return '';
+  const cfg = ctx.sync.config();
+  const st = ctx.sync.status;
+  const privacy = `<p class="muted small">Your data (shifts, sleep log, friends' names, goals) is stored in a <strong>secret gist</strong> on your GitHub account. Secret gists aren't listed or searchable, but anyone with the link can read them. The token never leaves this device and is not part of backups.</p>`;
+
+  if (cfg) {
+    const base = `${location.origin}${location.pathname}`;
+    const tvLink = `${base}?gist=${cfg.gistId}#/tv`;
+    const status = st.busy ? 'Syncing…'
+      : st.error ? `<span class="warn-text">Last attempt failed: ${esc(st.error)}</span>`
+      : st.lastOk ? `Last synced ${ago(st.lastOk)}.` : 'Connected.';
+    return `<section class="card" id="sync">
+      <h2>Sync between devices <span class="pill pill-ok">on</span></h2>
+      <p class="small">${status} Changes upload a few seconds after you make them; opening the app pulls newer data from your other devices.</p>
+      <p class="muted small">Gist id (enter it on your other devices with the same token): <code>${esc(cfg.gistId)}</code></p>
+      <div class="buttons">
+        <button class="btn btn-primary" data-action="sync-now">Sync now</button>
+        <button class="btn btn-ghost btn-danger" data-action="sync-off">Turn off on this device</button>
+      </div>
+      <h3>TV link (read-only, no token)</h3>
+      <p class="muted small">Open this once in the Fire TV's Silk browser and bookmark it. It shows the TV view with your synced data and refreshes every 5 minutes.</p>
+      <div class="copy-row"><input readonly data-tv-link value="${esc(tvLink)}" aria-label="TV link"><button class="btn btn-small" data-action="copy-tv">Copy</button></div>
+      ${privacy}
+    </section>`;
+  }
+
+  return `<section class="card" id="sync">
+    <h2>Sync between devices <span class="pill">off</span></h2>
+    <p class="small">Keep phone, tablet and TV in step through your own GitHub account. No other server involved.</p>
+    <ol class="small steps">
+      <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Shift%20Rhythm%20sync" target="_blank" rel="noopener">Create a classic token</a> with only the <code>gist</code> scope (fine-grained tokens can't access gists).</li>
+      <li>On your <strong>first</strong> device, paste it below and leave the gist id empty. A secret gist is created.</li>
+      <li>On <strong>other</strong> devices, paste the same token and the gist id shown on the first device.</li>
+    </ol>
+    <form class="form" data-form="sync-connect" autocomplete="off">
+      <label>GitHub token <input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="ghp_…"></label>
+      <label>Gist id <span class="muted">(only on your second, third… device)</span> <input name="gistId" spellcheck="false" placeholder="leave empty on the first device"></label>
+      <button class="btn btn-primary">Connect</button>
+    </form>
+    ${privacy}
+  </section>`;
 }

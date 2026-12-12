@@ -256,9 +256,20 @@ h3 { margin: 0.75rem 0 0.25rem; }
 .summary { background: var(--surface-2); border-radius: 10px; padding: 0.6rem 0.85rem; margin: 0.6rem 0 1rem; font-size: 0.9rem; }
 .summary ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 
+/* Advice */
+.advice { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.75rem; margin-top: 0.5rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.advice p { margin: 0; }
+
+/* Sync */
+.copy-row { display: flex; gap: 0.5rem; }
+.copy-row input { font-family: ui-monospace, monospace; font-size: 0.8rem; }
+.steps { padding-left: 1.2rem; margin: 0.5rem 0 0.75rem; }
+.steps li { margin: 0.3rem 0; }
+.warn-text { color: var(--warn); }
+
 /* Demo banner */
-.demo-banner { display: none; margin: 0; padding: 0.4rem 1rem; text-align: center; font-size: 0.85rem; background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
-body.demo .demo-banner { display: block; }
+.demo-banner, .readonly-banner { display: none; margin: 0; padding: 0.4rem 1rem; text-align: center; font-size: 0.85rem; background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
+body.demo .demo-banner, body.readonly .readonly-banner { display: block; }
 
 /* Toast */
 .toast {

@@ -1,0 +1,90 @@
+// Optional sync between devices through a secret GitHub Gist.
+//
+// - Off by default. Turned on in Settings with a classic GitHub token that has
+//   only the "gist" scope. The token stays on this device (localStorage key
+//   below) and is never part of backups or the synced data.
+// - Last write wins, using state.updatedAt.
+// - A read-only TV link (?gist=<id>#/tv) loads the same gist without a token.
+//   Secret gists are unlisted, not private: anyone with the id can read them.
+//
+// The network functions take `fetchImpl` so tests can run without GitHub.
+
+export const GIST_FILE = 'shift-rhythm.json';
+const API = 'https://api.github.com';
+const CONFIG_KEY = 'shift-rhythm:sync';
+
+export function loadConfig(storage = globalThis.localStorage) {
+  try {
+    return JSON.parse(storage.getItem(CONFIG_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveConfig(config, storage = globalThis.localStorage) {
+  if (config) storage.setItem(CONFIG_KEY, JSON.stringify(config));
+  else storage.removeItem(CONFIG_KEY);
+}
+
+const headers = (token) => ({
+  Accept: 'application/vnd.github+json',
+  'X-GitHub-Api-Version': '2022-11-28',
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+});
+
+async function call(fetchImpl, url, init) {
+  const res = await fetchImpl(url, init);
+  if (!res.ok) {
+    const hint = {
+      401: 'GitHub rejected the token. Check it hasn’t expired and has the "gist" scope.',
+      403: 'GitHub refused the request (rate limit or missing "gist" scope).',
+      404: 'Gist not found. Check the id, or that the token belongs to its owner.',
+    }[res.status];
+    throw new Error(hint || `GitHub error ${res.status}`);
+  }
+  return res.json();
+}
+
+/** What gets uploaded: the whole state, which never contains the token. */
+const payload = (state) => JSON.stringify(state);
+
+export async function createGist(token, state, fetchImpl = fetch) {
+  const body = {
+    description: 'Shift Rhythm sync data (secret gist, created by the app)',
+    public: false,
+    files: { [GIST_FILE]: { content: payload(state) } },
+  };
+  const gist = await call(fetchImpl, `${API}/gists`, {
+    method: 'POST', headers: { ...headers(token), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return gist.id;
+}
+
+export async function pushGist(token, gistId, state, fetchImpl = fetch) {
+  await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, {
+    method: 'PATCH',
+    headers: { ...headers(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ files: { [GIST_FILE]: { content: payload(state) } } }),
+  });
+}
+
+/** Returns the parsed state stored in the gist (token optional for reading). */
+export async function pullGist(gistId, token, fetchImpl = fetch) {
+  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
+  const file = gist.files?.[GIST_FILE];
+  if (!file) throw new Error(`That gist has no ${GIST_FILE} file.`);
+  // Large files are truncated in the API response; fetch the raw copy then.
+  const text = file.truncated ? await (await fetchImpl(file.raw_url)).text() : file.content;
+  return JSON.parse(text);
+}
+
+/** 'pull' if the remote copy is newer, 'push' if the local one is, else 'same'. */
+export function decide(local, remote) {
+  const l = local?.updatedAt || 0;
+  const r = remote?.updatedAt || 0;
+  if (r > l) return 'pull';
+  if (l > r) return 'push';
+  return 'same';
+}
+
+export const validGistId = (id) => /^[0-9a-f]{20,40}$/i.test(String(id || '').trim());

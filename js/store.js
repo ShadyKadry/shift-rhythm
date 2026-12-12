@@ -22,6 +22,7 @@ export function defaultState() {
   const today = localTodayISO();
   return {
     version: SCHEMA_VERSION,
+    updatedAt: 0,      // ms timestamp of the last local change (used by sync)
     settings: { ...DEFAULT_SLEEP, theme: 'auto' },
     templates: DEFAULT_TEMPLATES.map((t) => ({ ...t })),
     roster: {},        // { "2027-01-04": "E" }
