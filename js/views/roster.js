@@ -3,6 +3,7 @@
 import { addDays, daysBetween, fmtDate, weekdayMon0 } from '../dates.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
 import { timeline } from '../components.js';
+import { parseICS, matchShifts } from '../ics-import.js';
 
 // Screen state that doesn't need saving.
 let monthIso = null; // first day of the month being shown
@@ -74,6 +75,12 @@ export function render(root, ctx) {
     </section>
 
     <section class="card">
+      <h2>Import from a calendar</h2>
+      <p class="muted small">If your roster lives in a calendar (Google, Outlook, the work system), export it as an <code>.ics</code> file and load it here. Events are matched to your shift types by start and end time, or by title for all-day entries (Früh / Spät / Nacht, or your codes).</p>
+      <label class="btn">Choose .ics file<input type="file" accept=".ics,text/calendar" data-ics hidden></label>
+    </section>
+
+    <section class="card">
       <h2>Next two weeks</h2>
       ${timeline(plan, Array.from({ length: 14 }, (_, k) => addDays(today, k)), today)}
     </section>`;
@@ -91,6 +98,20 @@ export function render(root, ctx) {
         for (let k = 0; k < daysInMonth; k++) delete s.roster[addDays(monthIso, k)];
       }, 'Month cleared');
     },
+  });
+
+  root.querySelector('[data-ics]').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const { roster, counts, unmatched } = matchShifts(parseICS(await file.text()), state.templates);
+    const found = Object.keys(roster).length;
+    if (!found) return toast('No shifts found in that file');
+    const clashes = Object.keys(roster).filter((d) => state.roster[d] && state.roster[d] !== roster[d]).length;
+    const summary = Object.entries(counts).map(([c, n]) => `${c} ×${n}`).join(', ');
+    const skipped = unmatched.length ? `\n${unmatched.length} other event${unmatched.length === 1 ? ' was' : 's were'} skipped (e.g. ${[...new Set(unmatched)].slice(0, 3).join(', ')}).` : '';
+    const msg = `Found ${found} shifts: ${summary}.${skipped}${clashes ? `\n${clashes} days already have a different shift and will be overwritten.` : ''}\n\nImport them?`;
+    if (!confirm(msg)) return;
+    ctx.update((s) => Object.assign(s.roster, roster), `Imported ${found} shifts`);
   });
 
   onForm(root, {
