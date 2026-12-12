@@ -36,7 +36,7 @@ Open the live app in Chrome on Android → menu → **Add to Home screen**. It w
 
 - Stored in your browser (`localStorage`). No account and no server of mine.
 - **Settings → Export backup** saves everything as JSON. **Import backup** restores it on any device.
-- **Optional sync** (Settings → Sync): keeps phone, tablet and TV in step through a *secret gist* on your own GitHub account, using a classic token with only the `gist` scope. Secret gists are unlisted but readable by anyone with the link. The token never leaves the device. A read-only TV link shows the synced data on a Fire TV without a token.
+- **Optional sync** (Settings → Sync): keeps phone, tablet and TV in step through a *secret gist* on your own GitHub account, using a classic token with only the `gist` scope. Set a **passphrase** and the gist holds only AES-256-GCM-encrypted data, so the link alone shows nothing readable; without one, secret gists are unlisted but readable by anyone with the link. The token and passphrase never leave the device. A read-only TV link shows the synced data on a Fire TV without a token.
 - **Settings → Export to calendar** writes an `.ics` file with shifts and sleep blocks (plus a wind-down reminder) for the next 60 days. Import it into Google or Samsung Calendar so your watch reminds you.
 
 ## Run locally
@@ -70,6 +70,7 @@ js/
   stretch.js      stretching routines and timing (pure, tested)
   hours.js        monthly hours, Berlin holidays, Easter (pure, tested)
   sync.js         optional GitHub Gist sync (tested against a fake API)
+  crypto.js       passphrase encryption for sync (Web Crypto, tested)
   dates.js        date/time helpers
   components.js   shared HTML (timeline, chips)
   demo.js         ?demo sample data
@@ -90,9 +91,9 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Ease bedtime earlier before early shifts (v1.1)
 - [ ] Wind-down notifications (the calendar export's reminders cover this for now)
 - [x] Suggest sleep-rule changes from check-in data (v1.2)
-- [ ] Per-shift-type sleep rules (e.g. a longer unwind only after Lates)
 - [x] Shareable free-times message, guided stretching, monthly hours summary (v1.3)
-- [ ] End-to-end encryption for synced data (passphrase), so the gist link alone isn't enough to read it
+- [x] Passphrase encryption for synced data (v1.4)
+- [x] Unwind time per shift type, used by the sleep suggestions (v1.4)
 
 ## Changelog
 

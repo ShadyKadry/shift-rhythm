@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 (2026-12-12)
+
+### Added
+- **Passphrase encryption for sync** (Settings → Sync). With a passphrase, the gist holds only AES-256-GCM-encrypted data (key from PBKDF2-SHA256, 600k iterations), so the gist link alone reveals nothing. Set it when connecting or later; change or remove it any time. A device without the right passphrase asks for it and never uploads in the meantime. The TV link carries the passphrase after the `#`, which browsers never send to a server.
+- **Unwind time per shift type** (Settings → Shift types), e.g. 90 min only after Lates. Sleep suggestions now change only the shift type that's causing trouble.
+
+### Fixed
+- "More unwind time" suggestions for night shifts didn't change the plan: day sleep after a night always started 20 min after getting home. Night shift types now use their own unwind time, and suggestions start from the 20 min.
+- No more unwind suggestions for days off, where there's no shift to unwind from.
+
 ## 1.3.0 (2026-12-12)
 
 ### Added
