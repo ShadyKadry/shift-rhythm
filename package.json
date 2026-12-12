@@ -1,6 +1,6 @@
 {
   "name": "shift-rhythm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Sleep, habits, friends and goals planned around a rotating shift roster.",
   "private": true,
   "type": "module",
