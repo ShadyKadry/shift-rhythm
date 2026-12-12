@@ -6,6 +6,7 @@ import { uid } from '../store.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
 import { summarize } from '../checkins.js';
 import { adviseSleep } from '../advice.js';
+import { coachPrompt } from '../coach.js';
 import * as practice from './practice.js';
 import * as stretchPlayer from './stretch-player.js';
 
@@ -70,6 +71,12 @@ export function render(root, ctx) {
     <section class="card">
       <h2>Sleep</h2>
       ${sleepHtml}
+      <details class="coach">
+        <summary>Ask a chatbot about my sleep</summary>
+        <p class="small">Copies a question with your sleep numbers, shift times and sleep settings. Paste it into any chatbot you already use (ChatGPT, Claude, Gemini…). The app doesn’t send anything itself. No names, people or goals are included; read it before you paste.</p>
+        <textarea class="coach-text" rows="8" readonly aria-label="Question for a chatbot">${esc(coachPrompt({ summary: sleep, templates: state.templates, settings: state.settings, roster: state.roster, today }))}</textarea>
+        <div class="row-end"><button class="btn btn-primary" data-action="coach-copy">Copy question</button></div>
+      </details>
     </section>
     <p class="muted">Small minimums that change with the shift. Night shift: 5 pages on a break. Day off: 25. Rest days don't break a streak.</p>
     ${stretchPlayer.html()}
@@ -107,6 +114,16 @@ export function render(root, ctx) {
   });
 
   onAction(root, {
+    'coach-copy': async () => {
+      const box = root.querySelector('.coach-text');
+      try {
+        await navigator.clipboard.writeText(box.value);
+        toast('Copied. Paste it into your chatbot.');
+      } catch {
+        box.select();
+        toast('Select the text and copy it');
+      }
+    },
     'apply-advice': (el) => ctx.update((s) => {
       const patch = JSON.parse(el.dataset.patch);
       const tpl = el.dataset.template && s.templates.find((t) => t.code === el.dataset.template);

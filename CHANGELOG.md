@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (2026-12-12)
+
+### Added
+- **Ask a chatbot about my sleep** (Habits → Sleep): copies a question with your sleep check-in stats, shift times, sleep settings and next 14 days, to paste into any chatbot you already use. No API or key, and the app sends nothing itself. No names, people, goals or notes are included.
+
 ## 1.4.0 (2026-12-12)
 
 ### Added

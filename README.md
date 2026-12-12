@@ -14,7 +14,7 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 |--------|--------------|
 | **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
 | **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. |
-| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes and a copy-ready question for any chatbot, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
 | **People** | How often you want to see each person, who's overdue, free 3h+ windows in the next two weeks, and a ready-to-paste "here's when I'm free" message for WhatsApp. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
 | **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`), or a read-only synced TV link. |
@@ -94,6 +94,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Shareable free-times message, guided stretching, monthly hours summary (v1.3)
 - [x] Passphrase encryption for synced data (v1.4)
 - [x] Unwind time per shift type, used by the sleep suggestions (v1.4)
+- [x] "Ask a chatbot about my sleep": a copy-ready question, no API (v1.5)
 
 ## Changelog
 

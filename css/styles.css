@@ -318,3 +318,4 @@ body[data-route='tv'] main { max-width: none; padding: 3vw 4vw; }
 .tv-card li { margin: 0.3em 0; }
 .tv-big { font-size: 1.3em; display: flex; align-items: center; gap: 0.5em; }
 .tv-exit { display: inline-block; margin-top: 1.5em; font-size: 0.7em; color: var(--muted); }
+.coach-text { font: 0.8rem/1.4 ui-monospace, Consolas, monospace; margin-top: 0.5rem; }
