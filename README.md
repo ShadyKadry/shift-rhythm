@@ -12,9 +12,9 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 
 | Screen | What you get |
 |--------|--------------|
-| **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
-| **Roster** | Paint shifts onto a month calendar or fill a repeating pattern like `E E L L N N - - - -`. |
-| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. |
+| **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
+| **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type, a metronome that logs guitar practice, and a song repertoire. |
 | **People** | How often you want to see each person, who's overdue, and free 3h+ windows in the next two weeks. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
 | **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`). |
@@ -22,6 +22,7 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 How the sleep plan is worked out: [docs/SLEEP-RULES.md](docs/SLEEP-RULES.md). This is general sleep-hygiene guidance for shift workers, not medical advice.
 
 <p>
+  <img src="docs/screenshot-habits.png" width="49%" alt="Habits screen with sleep stats by shift">
   <img src="docs/screenshot-roster.png" width="49%" alt="Roster screen">
   <img src="docs/screenshot-people.png" width="49%" alt="People screen">
 </p>
@@ -60,10 +61,12 @@ js/
   habits.js       targets and streaks (pure, tested)
   people.js       contact due dates (pure, tested)
   ics.js          calendar export (pure, tested)
+  ics-import.js   roster import from .ics (pure, tested)
+  checkins.js     sleep check-in stats (pure, tested)
   dates.js        date/time helpers
   components.js   shared HTML (timeline, chips)
   demo.js         ?demo sample data
-  views/          one file per screen
+  views/          one file per screen (practice.js = metronome + repertoire)
 tests/            node:test suites
 scripts/          dev server, icon generator
 docs/             plan, sleep rules, architecture, screenshots
@@ -74,11 +77,16 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Roadmap
 
 - [ ] Sync between phone, tablet and TV (e.g. a private GitHub Gist)
-- [ ] Import the roster from a work calendar / `.ics`
-- [ ] Wind-down notifications
-- [ ] Morning check-in ("how did you sleep?") to tune the plan
-- [ ] Guitar repertoire list and metronome
-- [ ] Rotation-aware tips (shift bedtime gradually before an early week)
+- [x] Import the roster from a calendar `.ics` file (v1.1)
+- [x] Morning check-in with sleep stats per shift type (v1.1)
+- [x] Guitar repertoire and metronome (v1.1)
+- [x] Ease bedtime earlier before early shifts (v1.1)
+- [ ] Wind-down notifications (the calendar export's reminders cover this for now)
+- [ ] Use check-in data to suggest settings automatically (e.g. a longer unwind after Lates)
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

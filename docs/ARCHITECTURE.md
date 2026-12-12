@@ -2,7 +2,7 @@
 
 ## Principles
 - **No build step, no dependencies.** Plain ES modules served as-is. Anything that runs on GitHub Pages runs locally with `npm start`.
-- **Pure logic, thin views.** `planner.js`, `habits.js`, `people.js`, `ics.js` and `dates.js` never touch the DOM and are unit-tested with `node --test`. Views turn state into HTML and wire up events.
+- **Pure logic, thin views.** `planner.js`, `habits.js`, `people.js`, `checkins.js`, `ics.js`, `ics-import.js` and `dates.js` never touch the DOM and are unit-tested with `node --test`. Views turn state into HTML and wire up events.
 - **One state object.** `store.js` loads one versioned JSON document from `localStorage`. Views change it only through `ctx.update(mutator)`, which saves and re-renders.
 
 ## Data flow
@@ -31,14 +31,19 @@ Dates are `YYYY-MM-DD` strings. Times are **absolute minutes**: `dayIndex * 1440
   habitLog:  { '2027-01-04': { [habitId]: amount } },
   people:    [{ id, name, everyDays, lastContact, contacts: [], notes }],
   goals:     [{ id, area, title, outcome, quarterFocus, done, createdAt }],
-  reviews:   [{ id, date, wins, slipped, focus, reachOut, energy, summary }]
+  reviews:   [{ id, date, wins, slipped, focus, reachOut, energy, summary }],
+  checkins:  { '2027-01-05': { quality: 1-5, hours, fellAsleep: minutes, snoozed } },  // v1.1
+  repertoire:[{ id, title, artist, bpm, status: 'learning'|'playable'|'polished', notes }]  // v1.1
 }
 ```
 
-A schema change means bumping `version` and adding a step in `migrate()` in `store.js`.
+Fields added in v1.1 are filled in from defaults by `migrate()`, so v1.0 backups import fine. A breaking schema change means bumping `version` and adding a step in `migrate()` in `store.js`.
 
 ## Rendering
 `app.js` keeps a hash router (`#/today`, `#/roster`, …). Each render builds a fresh `<section>`, so listeners attached by `onAction` / `onForm` never pile up. Today and TV re-render every minute unless an input has focus.
+
+## Metronome
+`views/practice.js` uses a look-ahead scheduler: a 25 ms timer queues clicks on the Web Audio clock about 120 ms ahead. Timers jitter, but the audio clock doesn't, so the beat stays steady. Its state lives at module level, so it keeps playing while the screen re-renders.
 
 ## Offline
 `sw.js` is network-first with a cache fallback: always fresh online, still works offline. Bump `VERSION` in `sw.js` when adding files.
