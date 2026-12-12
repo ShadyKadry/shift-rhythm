@@ -4,6 +4,8 @@ import { addDays, daysBetween, fmtDate } from '../dates.js';
 import { statusOn, streak, completion, OFF } from '../habits.js';
 import { uid } from '../store.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
+import { summarize } from '../checkins.js';
+import * as practice from './practice.js';
 
 const pct = (c) => (c.rate === null ? '–' : `${Math.round(c.rate * 100)}%`);
 
@@ -49,8 +51,22 @@ export function render(root, ctx) {
     </section>`;
   }).join('');
 
+  const sleep = summarize(state.checkins || {}, state.roster, state.templates, today, 30);
+  const one = (x, digits = 1) => (x === null ? '–' : x.toFixed(digits));
+  const mins = (x) => (x === null ? '–' : `${Math.round(x)}m`);
+  const sleepHtml = sleep.count
+    ? `<p class="muted small">Last 30 days · ${sleep.count} check-in${sleep.count === 1 ? "" : "s"} · quality ${one(sleep.quality)}/5 · ${one(sleep.hours)}h · falling asleep ~${mins(sleep.fellAsleep)} · snoozed ${Math.round(sleep.snoozeRate * 100)}%</p>
+      <table class="table"><thead><tr><th>Slept after</th><th class="num">Nights</th><th class="num">Quality</th><th class="num">Hours</th><th class="num">Fall asleep</th><th class="num">Snooze</th></tr></thead>
+      <tbody>${sleep.byShift.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.count}</td><td class="num">${one(g.quality)}</td><td class="num">${one(g.hours)}</td><td class="num">${mins(g.fellAsleep)}</td><td class="num">${Math.round(g.snoozeRate * 100)}%</td></tr>`).join('')}</tbody></table>
+      <p class="muted small">Worst first. If one shift type is always at the top, change the sleep rules for it in Settings (e.g. longer unwind after Lates).</p>`
+    : '<p class="muted small">Answer “How did you sleep?” on the Today screen each morning. After a week or two this shows which shifts wreck your sleep.</p>';
+
   root.innerHTML = `
     <h1>Habits</h1>
+    <section class="card">
+      <h2>Sleep</h2>
+      ${sleepHtml}
+    </section>
     <p class="muted">Small minimums that change with the shift. Night shift: 5 pages on a break. Day off: 25. Rest days don't break a streak.</p>
     ${cards || '<p class="muted">No habits yet.</p>'}
     <section class="card">
@@ -66,7 +82,9 @@ export function render(root, ctx) {
         </div>
         <button class="btn btn-primary">Add</button>
       </form>
-    </section>`;
+    </section>
+    ${practice.html(state)}`;
+  practice.wire(root, ctx);
 
   onForm(root, {
     edit: (v, form) => ctx.update((s) => {

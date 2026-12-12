@@ -20,6 +20,19 @@ export function demoState(today) {
     if (k % 3 === 0) s.habitLog[iso][stretching.id] = 15;
     if (k % 2 === 0) s.habitLog[iso][guitar.id] = 30;
   }
+  // Check-ins: sleep after Late shifts is worse, so the Sleep table has a story to tell.
+  for (let k = 0; k <= 14; k++) {
+    const iso = addDays(today, -k);
+    const after = s.roster[addDays(iso, -1)];
+    const bad = after === 'L' || after === 'N';
+    s.checkins[iso] = { quality: bad ? 2 + (k % 2) : 4 + (k % 2), hours: bad ? 6.25 : 7.5, fellAsleep: bad ? 45 : 10, snoozed: bad };
+  }
+  delete s.checkins[today]; // leave today open so the "How did you sleep?" card shows
+  s.repertoire = [
+    { id: uid(), title: 'Wonderwall', artist: 'Oasis', bpm: 87, status: 'polished', notes: '' },
+    { id: uid(), title: 'Hotel California', artist: 'Eagles', bpm: 75, status: 'playable', notes: '' },
+    { id: uid(), title: 'Blackbird', artist: 'The Beatles', bpm: 94, status: 'learning', notes: '' },
+  ];
   s.people = [
     { id: uid(), name: 'Lena', everyDays: 14, lastContact: addDays(today, -19), contacts: [addDays(today, -19)], notes: 'Climbing on Sundays' },
     { id: uid(), name: 'Mo', everyDays: 7, lastContact: addDays(today, -5), contacts: [addDays(today, -5)], notes: '' },

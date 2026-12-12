@@ -162,6 +162,20 @@ details[open] summary { margin-bottom: 0.5rem; }
 .habit-input { display: flex; align-items: center; gap: 0.4rem; }
 .habit-input input { width: 5.5rem; }
 
+/* Sleep check-in */
+.stars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+.star input { position: absolute; opacity: 0; pointer-events: none; }
+.star span {
+  display: grid; place-items: center; min-height: 44px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg); font-weight: 700; color: var(--text);
+}
+.star input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.star input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table th, .table td { text-align: left; padding: 0.45rem 0.3rem; border-bottom: 1px solid var(--border); }
+.table th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
 /* Timeline */
 .timeline { display: grid; gap: 4px; }
 .tl-row { display: grid; grid-template-columns: 3.6rem 1fr; align-items: center; gap: 0.5rem; }
@@ -217,6 +231,21 @@ details[open] summary { margin-bottom: 0.5rem; }
 .dot-none { background: transparent; cursor: default; }
 .dot-today { box-shadow: 0 0 0 2px var(--accent); }
 .targets { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+/* Metronome */
+.metro { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.beat {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; flex: none;
+  background: var(--surface-2); font-weight: 800; font-size: 1.2rem; color: var(--muted);
+}
+.beat-on { animation: beat 0.18s ease-out; }
+.beat-accent { color: var(--accent); }
+@keyframes beat { from { background: var(--accent); color: var(--accent-ink); transform: scale(1.08); } }
+.metro-bpm { flex: 1; display: grid; gap: 0.3rem; color: var(--muted); }
+.metro-value { font-size: 2rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.metro-bpm input { padding: 0; min-height: 0; accent-color: var(--accent); }
+label.btn select { width: auto; min-height: 0; padding: 0 0.2rem; border: 0; background: transparent; }
+h3 { margin: 0.75rem 0 0.25rem; }
 
 /* People and goals */
 .person p { margin: 0.2rem 0 0; }
