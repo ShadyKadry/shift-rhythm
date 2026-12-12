@@ -21,13 +21,14 @@ export function render(root, ctx) {
     const dots = Array.from({ length: 14 }, (_, k) => addDays(today, k - 13)).map((iso) => {
       if (h.createdAt && daysBetween(h.createdAt, iso) < 0) return '<span class="dot dot-none" aria-hidden="true"></span>';
       const s = statusOn(h, state.habitLog, state.roster, iso);
-      const cls = s.done === null ? 'dot-rest' : s.done ? 'dot-done' : s.amount > 0 ? 'dot-part' : 'dot-miss';
+      // Today isn't over yet, so an unmet target is "pending", not "missed".
+      const cls = s.done === null ? 'dot-rest' : s.done ? 'dot-done' : s.amount > 0 ? 'dot-part' : iso === today ? 'dot-pending' : 'dot-miss';
       const title = `${fmtDate(iso)}: ${s.amount} / ${s.target} ${h.unit}`;
       return `<button class="dot ${cls}${iso === today ? ' dot-today' : ''}" data-action="edit-day" data-id="${esc(h.id)}" data-date="${iso}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
     }).join('');
 
     return `<section class="card">
-      <div class="row"><h2>${esc(h.name)}</h2><span class="pill">${st}-day streak</span></div>
+      <div class="row"><h2>${esc(h.name)}</h2><span class="pill${st ? ' pill-ok' : ''}">${st ? `${st}-day streak` : 'no streak yet'}</span></div>
       <p class="muted small">Last 7 days: ${pct(c7)} · last 30 days: ${pct(c30)}</p>
       <div class="dots" aria-label="Last 14 days">${dots}</div>
       <p class="legend small"><span class="dot dot-done"></span>met <span class="dot dot-part"></span>some <span class="dot dot-miss"></span>missed <span class="dot dot-rest"></span>rest day · tap a day to fix it</p>

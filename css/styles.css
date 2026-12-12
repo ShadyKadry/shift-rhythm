@@ -221,13 +221,14 @@ details[open] summary { margin-bottom: 0.5rem; }
 .cal-code { font-weight: 800; font-size: 0.85rem; min-height: 1.1em; }
 
 /* Habits */
-.dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 0.5rem 0; }
+.dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 0.5rem 0; max-width: 460px; }
 .dot { display: inline-block; aspect-ratio: 1; min-height: 18px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: var(--surface-2); }
 .legend .dot { width: 0.8rem; min-height: 0.8rem; cursor: default; margin-left: 0.4rem; }
 .dot-done { background: var(--ok); }
 .dot-part { background: color-mix(in srgb, var(--ok) 40%, var(--surface-2)); }
 .dot-miss { background: color-mix(in srgb, var(--danger) 45%, var(--surface-2)); }
 .dot-rest { background: var(--surface-2); border: 1px dashed var(--border); }
+.dot-pending { background: var(--surface-2); }
 .dot-none { background: transparent; cursor: default; }
 .dot-today { box-shadow: 0 0 0 2px var(--accent); }
 .targets { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
