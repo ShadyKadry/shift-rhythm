@@ -17,7 +17,8 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 | **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type, a metronome that logs guitar practice, and a song repertoire. |
 | **People** | How often you want to see each person, who's overdue, and free 3h+ windows in the next two weeks. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
-| **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`). |
+| **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`), or a read-only synced TV link. |
+| **Settings** | Sleep rules, shift types, theme, backup/restore, calendar export, and optional sync between devices. |
 
 How the sleep plan is worked out: [docs/SLEEP-RULES.md](docs/SLEEP-RULES.md). This is general sleep-hygiene guidance for shift workers, not medical advice.
 
@@ -33,8 +34,9 @@ Open the live app in Chrome on Android → menu → **Add to Home screen**. It w
 
 ## Your data
 
-- Stored only in your browser (`localStorage`). No account, no server, nothing sent anywhere.
+- Stored in your browser (`localStorage`). No account and no server of mine.
 - **Settings → Export backup** saves everything as JSON. **Import backup** restores it on any device.
+- **Optional sync** (Settings → Sync): keeps phone, tablet and TV in step through a *secret gist* on your own GitHub account, using a classic token with only the `gist` scope. Secret gists are unlisted but readable by anyone with the link. The token never leaves the device. A read-only TV link shows the synced data on a Fire TV without a token.
 - **Settings → Export to calendar** writes an `.ics` file with shifts and sleep blocks (plus a wind-down reminder) for the next 60 days. Import it into Google or Samsung Calendar so your watch reminds you.
 
 ## Run locally
@@ -63,6 +65,8 @@ js/
   ics.js          calendar export (pure, tested)
   ics-import.js   roster import from .ics (pure, tested)
   checkins.js     sleep check-in stats (pure, tested)
+  advice.js       settings suggestions from check-ins (pure, tested)
+  sync.js         optional GitHub Gist sync (tested against a fake API)
   dates.js        date/time helpers
   components.js   shared HTML (timeline, chips)
   demo.js         ?demo sample data
@@ -76,13 +80,15 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
-- [ ] Sync between phone, tablet and TV (e.g. a private GitHub Gist)
+- [x] Sync between phone, tablet and TV via a secret GitHub Gist (v1.2)
 - [x] Import the roster from a calendar `.ics` file (v1.1)
 - [x] Morning check-in with sleep stats per shift type (v1.1)
 - [x] Guitar repertoire and metronome (v1.1)
 - [x] Ease bedtime earlier before early shifts (v1.1)
 - [ ] Wind-down notifications (the calendar export's reminders cover this for now)
-- [ ] Use check-in data to suggest settings automatically (e.g. a longer unwind after Lates)
+- [x] Suggest sleep-rule changes from check-in data (v1.2)
+- [ ] Per-shift-type sleep rules (e.g. a longer unwind only after Lates)
+- [ ] End-to-end encryption for synced data (passphrase), so the gist link alone isn't enough to read it
 
 ## Changelog
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (2026-12-12)
+
+### Added
+- **Sync between devices** (Settings → Sync, off by default). Uses a secret gist on your own GitHub account and a classic token with only the `gist` scope. Changes upload a few seconds after you make them; opening or returning to the app pulls newer data. A device joining an existing gist always takes the synced copy, so stale data can't overwrite it. The token stays on the device and is never in backups or the gist.
+- **Read-only TV link** (`?gist=<id>#/tv`): shows the synced data on a Fire TV or tablet without a token and refreshes every 5 minutes. Nothing is saved on that device.
+- **Sleep suggestions** on Habits → Sleep: after a few check-ins the app proposes one concrete settings change at a time (more unwind time, more sleep, earlier wind-down) with an Apply button. An applied suggestion rests for a week so new nights can show whether it helped.
+- **Backup reminder** on Today when there's no sync and no backup in the last 2 weeks.
+
 ## 1.1.0 (2026-12-12)
 
 ### Added

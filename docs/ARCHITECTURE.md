@@ -33,7 +33,8 @@ Dates are `YYYY-MM-DD` strings. Times are **absolute minutes**: `dayIndex * 1440
   goals:     [{ id, area, title, outcome, quarterFocus, done, createdAt }],
   reviews:   [{ id, date, wins, slipped, focus, reachOut, energy, summary }],
   checkins:  { '2027-01-05': { quality: 1-5, hours, fellAsleep: minutes, snoozed } },  // v1.1
-  repertoire:[{ id, title, artist, bpm, status: 'learning'|'playable'|'polished', notes }]  // v1.1
+  repertoire:[{ id, title, artist, bpm, status: 'learning'|'playable'|'polished', notes }],  // v1.1
+  updatedAt: 1765500000000   // v1.2, last local change, for sync
 }
 ```
 
@@ -44,6 +45,16 @@ Fields added in v1.1 are filled in from defaults by `migrate()`, so v1.0 backups
 
 ## Metronome
 `views/practice.js` uses a look-ahead scheduler: a 25 ms timer queues clicks on the Web Audio clock about 120 ms ahead. Timers jitter, but the audio clock doesn't, so the beat stays steady. Its state lives at module level, so it keeps playing while the screen re-renders.
+
+## Sync (optional)
+`sync.js` talks to the GitHub REST API (`/gists`) directly from the browser; GitHub allows this via CORS. One file, `shift-rhythm.json`, holds the whole state.
+
+- **Conflict rule:** last write wins on `state.updatedAt`, which `ctx.update()` stamps on every local change. A sync pulls if the gist is newer and pushes if this device is.
+- **When:** on app start, when the app becomes visible again, and 3 s after any change (debounced).
+- **Joining:** connecting with an existing gist id always takes the remote copy, never pushes.
+- **Secrets:** the token lives under its own localStorage key (`shift-rhythm:sync`), outside the state, so it is never exported or uploaded.
+- **TV link:** `?gist=<id>` loads the gist without a token (secret gists are readable by id), in memory only, refreshing every 5 minutes.
+- **Tests:** `tests/sync.test.js` runs against a fake of the gist API. The real API was checked only for an unauthenticated read (a 404 for a made-up id, which also confirms CORS). Creating and updating a real gist needs your token, so that path is still untested against real GitHub.
 
 ## Offline
 `sw.js` is network-first with a cache fallback: always fresh online, still works offline. Bump `VERSION` in `sw.js` when adding files.
