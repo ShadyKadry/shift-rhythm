@@ -4,6 +4,9 @@ import { addDays, daysBetween, fmtDate, weekdayMon0 } from '../dates.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
 import { timeline } from '../components.js';
 import { parseICS, matchShifts } from '../ics-import.js';
+import { monthHours } from '../hours.js';
+
+const hrs = (min) => (min / 60).toFixed(min % 60 ? 1 : 0).replace('.0', '');
 
 // Screen state that doesn't need saving.
 let monthIso = null; // first day of the month being shown
@@ -60,6 +63,8 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-small btn-ghost" data-action="clear-month">Clear this month</button></div>
     </section>
 
+    ${hoursCard(state, monthIso)}
+
     <section class="card">
       <h2>Fill a repeating pattern</h2>
       <p class="muted small">Shift codes separated by spaces, <code>-</code> for a day off. Your codes: <code>${esc(codes)}</code></p>
@@ -92,6 +97,10 @@ export function render(root, ctx) {
       if (brush === 'off') delete s.roster[el.dataset.date];
       else s.roster[el.dataset.date] = brush;
     }),
+    'copy-hours': async () => {
+      const text = root.querySelector('[data-hours-text]').textContent;
+      try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Couldn’t copy'); }
+    },
     'clear-month': () => {
       if (!confirm('Remove every shift in this month?')) return;
       ctx.update((s) => {
@@ -136,4 +145,34 @@ export function render(root, ctx) {
       toast(`Filled ${changed} days`);
     },
   });
+}
+
+function hoursCard(state, monthIso) {
+  const [y, m] = monthIso.split('-').map(Number);
+  const h = monthHours(state.roster, state.templates, y, m);
+  const title = fmtDate(monthIso, { month: 'long', year: 'numeric' });
+  if (!h.shifts) {
+    return `<section class="card"><h2>Hours in ${esc(title)}</h2><p class="muted small">No shifts this month yet.</p></section>`;
+  }
+  const names = new Map(state.templates.map((t) => [t.code, t.name]));
+  const counts = Object.entries(h.byCode).map(([c, n]) => `${n}× ${names.get(c) || c}`).join(', ');
+  const text = [
+    `${title}: ${h.shifts} shifts, ${hrs(h.total)} h scheduled`,
+    `Night (20–06): ${hrs(h.night)} h`,
+    `Sunday: ${hrs(h.sunday)} h`,
+    `Public holiday: ${hrs(h.holiday)} h${h.holidaysWorked.length ? ` (${h.holidaysWorked.map((x) => `${fmtDate(x.date, { day: 'numeric', month: 'short' })} ${x.name}`).join('; ')})` : ''}`,
+  ].join('\n');
+  return `<section class="card">
+    <h2>Hours in ${esc(title)}</h2>
+    <div class="stats">
+      <div><span class="stat">${hrs(h.total)}</span><span class="muted small">hours · ${h.shifts} shifts</span></div>
+      <div><span class="stat">${hrs(h.night)}</span><span class="muted small">night 20–06</span></div>
+      <div><span class="stat">${hrs(h.sunday)}</span><span class="muted small">Sunday</span></div>
+      <div><span class="stat">${hrs(h.holiday)}</span><span class="muted small">holiday</span></div>
+    </div>
+    <p class="muted small">${esc(counts)}${h.holidaysWorked.length ? ` · holidays: ${esc(h.holidaysWorked.map((x) => x.name).join(', '))}` : ''}</p>
+    <pre class="sr-only" data-hours-text>${esc(text)}</pre>
+    <div class="row"><p class="muted small">Scheduled hours from the roster, before breaks and overtime. Compare with your payslip; the exact surcharge rules depend on your contract.</p>
+      <button class="btn btn-small" data-action="copy-hours">Copy summary</button></div>
+  </section>`;
 }
