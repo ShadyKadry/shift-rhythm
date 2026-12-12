@@ -7,6 +7,7 @@ import { esc, onAction, onForm, toast } from '../ui.js';
 import { summarize } from '../checkins.js';
 import { adviseSleep } from '../advice.js';
 import * as practice from './practice.js';
+import * as stretchPlayer from './stretch-player.js';
 
 const pct = (c) => (c.rate === null ? '–' : `${Math.round(c.rate * 100)}%`);
 
@@ -71,6 +72,7 @@ export function render(root, ctx) {
       ${sleepHtml}
     </section>
     <p class="muted">Small minimums that change with the shift. Night shift: 5 pages on a break. Day off: 25. Rest days don't break a streak.</p>
+    ${stretchPlayer.html()}
     ${cards || '<p class="muted">No habits yet.</p>'}
     <section class="card">
       <h2>Add a habit</h2>
@@ -88,6 +90,7 @@ export function render(root, ctx) {
     </section>
     ${practice.html(state)}`;
   practice.wire(root, ctx);
+  stretchPlayer.wire(root, ctx);
 
   onForm(root, {
     edit: (v, form) => ctx.update((s) => {
