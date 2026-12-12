@@ -4,7 +4,7 @@ Sleep, habits, friends and goals, planned around a rotating shift roster.
 
 Most apps assume your days look the same. On early / late / night / 12-hour weekend rotations, they don't. Shift Rhythm starts from the roster and works out everything else from it: when to sleep, nap and stop caffeine, how much of each habit is realistic today, and when you're actually free to see people.
 
-**Live app:** https://YOUR-USERNAME.github.io/shift-rhythm/ · **[Try it with sample data](https://YOUR-USERNAME.github.io/shift-rhythm/?demo)**
+**Live app:** https://shadykadry.github.io/shift-rhythm/ · **[Try it with sample data](https://shadykadry.github.io/shift-rhythm/?demo)**
 
 ![Today screen](docs/screenshot-today.png)
 
