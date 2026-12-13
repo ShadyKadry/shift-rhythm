@@ -19,8 +19,8 @@ export const SHIFT_SET = [
   { code: 'Na', name: 'Nachtschicht', start: '22:00', end: '06:00', color: '#4fd1c5', from: 'N' },
   { code: 'LT', name: 'Langer Tag', start: '06:00', end: '18:00', color: '#f08a5d', from: 'WD' },
   { code: 'NL', name: 'Lange Nacht', start: '18:00', end: '06:00', color: '#2bb0a2', from: 'WN' },
-  { code: 'T', name: 'Tagschicht (home office)', start: '09:00', end: '17:00', color: '#a78bfa', commute: 0, habitsLike: 'F' },
-  { code: 'Ts', name: 'Springer (on call)', start: '09:00', end: '17:00', color: '#e879a6', habitsLike: 'F' },
+  { code: 'T', name: 'Tagschicht (home office, flexible)', start: '09:00', end: '17:00', color: '#a78bfa', commute: 0, habitsLike: 'F' },
+  { code: 'Ts', name: 'Springer (on call, else day shift)', start: '09:00', end: '17:00', color: '#e879a6', habitsLike: 'F' },
 ];
 
 /**
