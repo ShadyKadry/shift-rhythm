@@ -29,8 +29,12 @@ test('logContact keeps the latest date', () => {
 test('ics export contains shifts and sleep with a wind-down alarm', () => {
   const plan = buildPlan({ roster: { '2027-01-05': 'E' }, templates: DEFAULT_TEMPLATES }, '2027-01-04', '2027-01-05');
   const ics = buildICS(plan, '2027-01-04', '2027-01-05', new Date('2027-01-01T00:00:00Z'));
-  assert.match(ics, /DTSTART:20270105T060000\r\nDTEND:20270105T140000\r\nSUMMARY:Early shift/);
-  assert.match(ics, /DTSTART:20270104T211500/);
+  // Times are Berlin wall-clock times, marked as such (Google reads unmarked ones as UTC).
+  assert.ok(ics.includes('DTSTART;TZID=Europe/Berlin:20270105T060000\r\nDTEND;TZID=Europe/Berlin:20270105T140000\r\nSUMMARY:Early shift'));
+  assert.ok(ics.includes('DTSTART;TZID=Europe/Berlin:20270104T211500'));
+  assert.ok(ics.includes('X-WR-TIMEZONE:Europe/Berlin'));
+  assert.ok(ics.includes('BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin'));
+  assert.ok(!/DT(START|END):20\d{6}T/.test(ics), 'no unmarked event times');
   assert.match(ics, /TRIGGER:-PT60M/);
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
 });

@@ -76,6 +76,18 @@ export async function pushGist(token, gistId, state, fetchImpl = fetch, passphra
   });
 }
 
+/**
+ * True if the feed files about to be written differ from the feed in the gist:
+ * a delete, or new content. DTSTAMP (the build time) doesn't count as a change.
+ */
+export function feedNeedsUpdate(extraFiles, remoteFeed) {
+  if (!(FEED_FILE in extraFiles)) return false;
+  const next = extraFiles[FEED_FILE];
+  if (next === null) return true;
+  const strip = (t) => String(t ?? '').replace(/\r?\nDTSTAMP:[^\r\n]*/g, '');
+  return strip(next.content) !== strip(remoteFeed);
+}
+
 /** The calendar feed's permanent address (always the latest version). */
 export const feedUrl = (owner, gistId) => `https://gist.githubusercontent.com/${owner}/${gistId}/raw/${FEED_FILE}`;
 
@@ -95,7 +107,7 @@ export async function pullGistInfo(gistId, token, fetchImpl = fetch, passphrase 
   // Large files are truncated in the API response; fetch the raw copy then.
   const text = file.truncated ? await (await fetchImpl(file.raw_url)).text() : file.content;
   const data = JSON.parse(text);
-  const meta = { files: Object.keys(gist.files || {}), owner: gist.owner?.login || null };
+  const meta = { files: Object.keys(gist.files || {}), owner: gist.owner?.login || null, feed: gist.files?.[FEED_FILE]?.content ?? null };
   if (!isEncrypted(data)) return { data, encrypted: false, ...meta };
   return { data: await decryptJSON(data, passphrase), encrypted: true, ...meta };
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (2026-12-13)
+
+### Fixed
+- **Google Calendar showed every shift an hour late** (Frühschicht 07–15 instead of 06–14). Calendar times are now marked as Berlin time (TZID=Europe/Berlin with summer-time rules); before, Google read them as UTC.
+- The calendar feed now refreshes itself whenever the app syncs and the feed would change (a new day, or a fixed format after an update), not only when your data changes.
+
 ## 1.8.0 (2026-12-13)
 
 ### Added
