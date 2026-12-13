@@ -2,7 +2,8 @@
 
 import { load, save, migrate, defaultState } from './store.js';
 import { buildPlan } from './planner.js';
-import { localTodayISO } from './dates.js';
+import { localTodayISO, addDays } from './dates.js';
+import { buildICS } from './ics.js';
 import { toast } from './ui.js';
 import { demoState } from './demo.js';
 import * as sync from './sync.js';
@@ -59,13 +60,28 @@ function schedulePush() {
   pushTimer = setTimeout(() => syncNow({ quiet: true }), 3000);
 }
 
+/**
+ * The calendar feed file to write with a push: the shifts from a week ago to a
+ * year ahead, or a delete if the feed was turned off but the file is still there.
+ */
+function feedFiles(s, existing = []) {
+  if (s.settings.calendarFeed) {
+    const from = addDays(localTodayISO(), -7);
+    const to = addDays(localTodayISO(), 400);
+    const plan = buildPlan({ roster: s.roster, templates: s.templates, sleep: s.settings }, from, to);
+    return { [sync.FEED_FILE]: { content: buildICS(plan, from, to, new Date(), { sleep: s.settings.calendarFeedSleep, name: 'Shifts (Shift Rhythm)' }) } };
+  }
+  return existing.includes(sync.FEED_FILE) ? { [sync.FEED_FILE]: null } : {};
+}
+
 /** Pulls if the gist is newer, pushes if this device is newer. */
 async function syncNow({ quiet = false } = {}) {
   const config = sync.loadConfig();
   if (EPHEMERAL || !config || syncStatus.busy) return;
   syncStatus.busy = true;
   try {
-    const { data: remote, encrypted } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
+    const { data: remote, encrypted, files, owner } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
+    if (owner && config.owner !== owner) { config.owner = owner; sync.saveConfig(config); }
     if (config.passphrase && !encrypted) {
       // The passphrase was removed on another device: follow it instead of
       // silently encrypting again with the old one.
@@ -78,7 +94,7 @@ async function syncNow({ quiet = false } = {}) {
       replaceState(migrate(remote));
       if (!quiet) toast('Synced: loaded newer data from your other device');
     } else if (action === 'push') {
-      await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase);
+      await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase, feedFiles(state, files));
       if (!quiet) toast('Synced: uploaded this device’s changes');
     } else if (!quiet) {
       toast('Already in sync');

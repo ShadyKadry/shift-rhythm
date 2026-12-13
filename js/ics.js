@@ -10,7 +10,7 @@ function stamp(abs) {
 
 const escapeText = (s) => String(s).replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
 
-export function buildICS(plan, fromIso, toIso, now = new Date()) {
+export function buildICS(plan, fromIso, toIso, now = new Date(), { sleep = true, name = 'Shift Rhythm' } = {}) {
   const from = dayIndex(fromIso);
   const to = dayIndex(toIso);
   const inRange = (iso) => dayIndex(iso) >= from && dayIndex(iso) <= to;
@@ -20,7 +20,9 @@ export function buildICS(plan, fromIso, toIso, now = new Date()) {
     'VERSION:2.0',
     'PRODID:-//shift-rhythm//EN',
     'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:Shift Rhythm',
+    `X-WR-CALNAME:${escapeText(name)}`,
+    'REFRESH-INTERVAL;VALUE=DURATION:PT4H',
+    'X-PUBLISHED-TTL:PT4H',
   ];
   const event = (uid, start, end, summary, alarmMinutes) => {
     lines.push('BEGIN:VEVENT', `UID:${uid}@shift-rhythm`, `DTSTAMP:${dtstamp}`,
@@ -36,7 +38,7 @@ export function buildICS(plan, fromIso, toIso, now = new Date()) {
     event(`shift-${s.date}-${s.code}`, s.start, s.end, `${s.name} shift`);
   }
   const names = { main: 'Sleep', day: 'Day sleep', recovery: 'Recovery sleep', nap: 'Nap' };
-  for (const s of plan.sleeps.filter((s) => inRange(s.date))) {
+  for (const s of sleep ? plan.sleeps.filter((s) => inRange(s.date)) : []) {
     const alarm = s.type === 'main' || s.type === 'day' ? plan.cfg.windDown : 0;
     event(`sleep-${s.date}-${s.type}`, s.start, s.end, `${names[s.type]} (${fmtDuration(s.end - s.start)})`, alarm);
   }
