@@ -12,16 +12,18 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 
 | Screen | What you get |
 |--------|--------------|
-| **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
-| **Roster** | Paint shifts onto a month calendar or fill a repeating pattern like `E E L L N N - - - -`. |
-| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. |
-| **People** | How often you want to see each person, who's overdue, and free 3h+ windows in the next two weeks. |
+| **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
+| **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes and a copy-ready question for any chatbot, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
+| **People** | How often you want to see each person, who's overdue, free 3h+ windows in the next two weeks, and a ready-to-paste "here's when I'm free" message for WhatsApp. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
-| **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`). |
+| **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`), or a read-only synced TV link. |
+| **Settings** | Sleep rules, shift types, theme, backup/restore, calendar export, and optional sync between devices. |
 
 How the sleep plan is worked out: [docs/SLEEP-RULES.md](docs/SLEEP-RULES.md). This is general sleep-hygiene guidance for shift workers, not medical advice.
 
 <p>
+  <img src="docs/screenshot-habits.png" width="49%" alt="Habits screen with sleep stats by shift">
   <img src="docs/screenshot-roster.png" width="49%" alt="Roster screen">
   <img src="docs/screenshot-people.png" width="49%" alt="People screen">
 </p>
@@ -32,8 +34,9 @@ Open the live app in Chrome on Android → menu → **Add to Home screen**. It w
 
 ## Your data
 
-- Stored only in your browser (`localStorage`). No account, no server, nothing sent anywhere.
+- Stored in your browser (`localStorage`). No account and no server of mine.
 - **Settings → Export backup** saves everything as JSON. **Import backup** restores it on any device.
+- **Optional sync** (Settings → Sync): keeps phone, tablet and TV in step through a *secret gist* on your own GitHub account, using a classic token with only the `gist` scope. Set a **passphrase** and the gist holds only AES-256-GCM-encrypted data, so the link alone shows nothing readable; without one, secret gists are unlisted but readable by anyone with the link. The token and passphrase never leave the device. A read-only TV link shows the synced data on a Fire TV without a token.
 - **Settings → Export to calendar** writes an `.ics` file with shifts and sleep blocks (plus a wind-down reminder) for the next 60 days. Import it into Google or Samsung Calendar so your watch reminds you.
 
 ## Run locally
@@ -60,10 +63,18 @@ js/
   habits.js       targets and streaks (pure, tested)
   people.js       contact due dates (pure, tested)
   ics.js          calendar export (pure, tested)
+  ics-import.js   roster import from .ics (pure, tested)
+  checkins.js     sleep check-in stats (pure, tested)
+  advice.js       settings suggestions from check-ins (pure, tested)
+  availability.js free-times message (pure, tested)
+  stretch.js      stretching routines and timing (pure, tested)
+  hours.js        monthly hours, Berlin holidays, Easter (pure, tested)
+  sync.js         optional GitHub Gist sync (tested against a fake API)
+  crypto.js       passphrase encryption for sync (Web Crypto, tested)
   dates.js        date/time helpers
   components.js   shared HTML (timeline, chips)
   demo.js         ?demo sample data
-  views/          one file per screen
+  views/          one file per screen (practice.js = metronome + repertoire)
 tests/            node:test suites
 scripts/          dev server, icon generator
 docs/             plan, sleep rules, architecture, screenshots
@@ -73,12 +84,21 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
-- [ ] Sync between phone, tablet and TV (e.g. a private GitHub Gist)
-- [ ] Import the roster from a work calendar / `.ics`
-- [ ] Wind-down notifications
-- [ ] Morning check-in ("how did you sleep?") to tune the plan
-- [ ] Guitar repertoire list and metronome
-- [ ] Rotation-aware tips (shift bedtime gradually before an early week)
+- [x] Sync between phone, tablet and TV via a secret GitHub Gist (v1.2)
+- [x] Import the roster from a calendar `.ics` file (v1.1)
+- [x] Morning check-in with sleep stats per shift type (v1.1)
+- [x] Guitar repertoire and metronome (v1.1)
+- [x] Ease bedtime earlier before early shifts (v1.1)
+- [ ] Wind-down notifications (the calendar export's reminders cover this for now)
+- [x] Suggest sleep-rule changes from check-in data (v1.2)
+- [x] Shareable free-times message, guided stretching, monthly hours summary (v1.3)
+- [x] Passphrase encryption for synced data (v1.4)
+- [x] Unwind time per shift type, used by the sleep suggestions (v1.4)
+- [x] "Ask a chatbot about my sleep": a copy-ready question, no API (v1.5)
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

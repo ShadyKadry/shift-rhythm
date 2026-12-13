@@ -4,6 +4,11 @@ import { addDays, daysBetween, fmtDate } from '../dates.js';
 import { statusOn, streak, completion, OFF } from '../habits.js';
 import { uid } from '../store.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
+import { summarize } from '../checkins.js';
+import { adviseSleep } from '../advice.js';
+import { coachPrompt } from '../coach.js';
+import * as practice from './practice.js';
+import * as stretchPlayer from './stretch-player.js';
 
 const pct = (c) => (c.rate === null ? '–' : `${Math.round(c.rate * 100)}%`);
 
@@ -19,13 +24,14 @@ export function render(root, ctx) {
     const dots = Array.from({ length: 14 }, (_, k) => addDays(today, k - 13)).map((iso) => {
       if (h.createdAt && daysBetween(h.createdAt, iso) < 0) return '<span class="dot dot-none" aria-hidden="true"></span>';
       const s = statusOn(h, state.habitLog, state.roster, iso);
-      const cls = s.done === null ? 'dot-rest' : s.done ? 'dot-done' : s.amount > 0 ? 'dot-part' : 'dot-miss';
+      // Today isn't over yet, so an unmet target is "pending", not "missed".
+      const cls = s.done === null ? 'dot-rest' : s.done ? 'dot-done' : s.amount > 0 ? 'dot-part' : iso === today ? 'dot-pending' : 'dot-miss';
       const title = `${fmtDate(iso)}: ${s.amount} / ${s.target} ${h.unit}`;
       return `<button class="dot ${cls}${iso === today ? ' dot-today' : ''}" data-action="edit-day" data-id="${esc(h.id)}" data-date="${iso}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
     }).join('');
 
     return `<section class="card">
-      <div class="row"><h2>${esc(h.name)}</h2><span class="pill">${st}-day streak</span></div>
+      <div class="row"><h2>${esc(h.name)}</h2><span class="pill${st ? ' pill-ok' : ''}">${st ? `${st}-day streak` : 'no streak yet'}</span></div>
       <p class="muted small">Last 7 days: ${pct(c7)} · last 30 days: ${pct(c30)}</p>
       <div class="dots" aria-label="Last 14 days">${dots}</div>
       <p class="legend small"><span class="dot dot-done"></span>met <span class="dot dot-part"></span>some <span class="dot dot-miss"></span>missed <span class="dot dot-rest"></span>rest day · tap a day to fix it</p>
@@ -49,9 +55,31 @@ export function render(root, ctx) {
     </section>`;
   }).join('');
 
+  const sleep = summarize(state.checkins || {}, state.roster, state.templates, today, 30);
+  const one = (x, digits = 1) => (x === null ? '–' : x.toFixed(digits));
+  const mins = (x) => (x === null ? '–' : `${Math.round(x)}m`);
+  const sleepHtml = sleep.count
+    ? `<p class="muted small">Last 30 days · ${sleep.count} check-in${sleep.count === 1 ? "" : "s"} · quality ${one(sleep.quality)}/5 · ${one(sleep.hours)}h · falling asleep ~${mins(sleep.fellAsleep)} · snoozed ${Math.round(sleep.snoozeRate * 100)}%</p>
+      <table class="table"><thead><tr><th>Slept after</th><th class="num">Nights</th><th class="num">Quality</th><th class="num">Hours</th><th class="num">Fall asleep</th><th class="num">Snooze</th></tr></thead>
+      <tbody>${sleep.byShift.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.count}</td><td class="num">${one(g.quality)}</td><td class="num">${one(g.hours)}</td><td class="num">${mins(g.fellAsleep)}</td><td class="num">${Math.round(g.snoozeRate * 100)}%</td></tr>`).join('')}</tbody></table>
+      <p class="muted small">Worst first.</p>
+      ${adviseSleep(sleep, state.settings, Date.now(), state.templates).map((a) => `<div class="advice"><p class="small">${esc(a.text)}</p>${a.patch ? `<button class="btn btn-small btn-primary" data-action="apply-advice" data-id="${a.id}" data-template="${esc(a.template || '')}" data-patch="${esc(JSON.stringify(a.patch))}">Apply</button>` : ''}</div>`).join('')}`
+    : '<p class="muted small">Answer “How did you sleep?” on the Today screen each morning. After a week or two this shows which shifts wreck your sleep.</p>';
+
   root.innerHTML = `
     <h1>Habits</h1>
+    <section class="card">
+      <h2>Sleep</h2>
+      ${sleepHtml}
+      <details class="coach">
+        <summary>Ask a chatbot about my sleep</summary>
+        <p class="small">Copies a question with your sleep numbers, shift times and sleep settings. Paste it into any chatbot you already use (ChatGPT, Claude, Gemini…). The app doesn’t send anything itself. No names, people or goals are included; read it before you paste.</p>
+        <textarea class="coach-text" rows="8" readonly aria-label="Question for a chatbot">${esc(coachPrompt({ summary: sleep, templates: state.templates, settings: state.settings, roster: state.roster, today }))}</textarea>
+        <div class="row-end"><button class="btn btn-primary" data-action="coach-copy">Copy question</button></div>
+      </details>
+    </section>
     <p class="muted">Small minimums that change with the shift. Night shift: 5 pages on a break. Day off: 25. Rest days don't break a streak.</p>
+    ${stretchPlayer.html()}
     ${cards || '<p class="muted">No habits yet.</p>'}
     <section class="card">
       <h2>Add a habit</h2>
@@ -66,7 +94,10 @@ export function render(root, ctx) {
         </div>
         <button class="btn btn-primary">Add</button>
       </form>
-    </section>`;
+    </section>
+    ${practice.html(state)}`;
+  practice.wire(root, ctx);
+  stretchPlayer.wire(root, ctx);
 
   onForm(root, {
     edit: (v, form) => ctx.update((s) => {
@@ -83,6 +114,22 @@ export function render(root, ctx) {
   });
 
   onAction(root, {
+    'coach-copy': async () => {
+      const box = root.querySelector('.coach-text');
+      try {
+        await navigator.clipboard.writeText(box.value);
+        toast('Copied. Paste it into your chatbot.');
+      } catch {
+        box.select();
+        toast('Select the text and copy it');
+      }
+    },
+    'apply-advice': (el) => ctx.update((s) => {
+      const patch = JSON.parse(el.dataset.patch);
+      const tpl = el.dataset.template && s.templates.find((t) => t.code === el.dataset.template);
+      Object.assign(tpl || s.settings, patch);
+      s.settings.adviceApplied = { ...s.settings.adviceApplied, [el.dataset.id]: Date.now() };
+    }, 'Sleep rules updated. Tonight’s plan uses them.'),
     delete: (el) => {
       if (!confirm('Delete this habit and its history?')) return;
       ctx.update((s) => {

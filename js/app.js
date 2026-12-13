@@ -1,10 +1,11 @@
-// App shell: state, routing, theme, rendering.
+// App shell: state, routing, theme, rendering, optional sync.
 
-import { load, save } from './store.js';
+import { load, save, migrate, defaultState } from './store.js';
 import { buildPlan } from './planner.js';
 import { localTodayISO } from './dates.js';
 import { toast } from './ui.js';
 import { demoState } from './demo.js';
+import * as sync from './sync.js';
 import * as today from './views/today.js';
 import * as roster from './views/roster.js';
 import * as habits from './views/habits.js';
@@ -14,11 +15,27 @@ import * as settings from './views/settings.js';
 import * as tv from './views/tv.js';
 
 const views = { today, roster, habits, people, goals, settings, tv };
-// ?demo shows sample data and never saves, so real data is untouched.
-const DEMO = new URLSearchParams(location.search).has('demo');
-const state = DEMO ? demoState(localTodayISO()) : load();
-const persist = (s) => { if (!DEMO) save(s); };
+const params = new URLSearchParams(location.search);
+// ?demo shows sample data; ?gist=<id> shows synced data read-only (for a TV).
+// Neither ever saves, so this device's own data is untouched.
+const DEMO = params.has('demo');
+const READ_ONLY_GIST = sync.validGistId(params.get('gist')) ? params.get('gist').trim() : null;
+// An encrypted TV link carries the passphrase after the # (never sent to any
+// server). Remember it on this device, then drop it from the address bar.
+const TV_KEY_STORE = READ_ONLY_GIST ? `shift-rhythm:tvkey:${READ_ONLY_GIST}` : null;
+if (READ_ONLY_GIST) {
+  const [path, query = ''] = location.hash.split('?');
+  const key = new URLSearchParams(query).get('key');
+  if (key) {
+    localStorage.setItem(TV_KEY_STORE, key);
+    history.replaceState(null, '', `${location.pathname}${location.search}${path}`);
+  }
+}
+const EPHEMERAL = DEMO || Boolean(READ_ONLY_GIST);
+const state = DEMO ? demoState(localTodayISO()) : READ_ONLY_GIST ? defaultState() : load();
+const persist = (s) => { if (!EPHEMERAL) save(s); };
 if (DEMO) document.body.classList.add('demo');
+if (READ_ONLY_GIST) document.body.classList.add('readonly');
 const main = document.getElementById('app');
 
 const currentRoute = () => {
@@ -26,27 +43,154 @@ const currentRoute = () => {
   return views[route] ? route : 'today';
 };
 
+// ---- Sync ------------------------------------------------------------------
+const syncStatus = { busy: false, lastOk: null, error: null, locked: false };
+
+/** Error text that says what to do, for the cases a passphrase causes. */
+const syncMessage = (err) => ({
+  locked: 'The synced data is locked with a passphrase. Enter it under Settings → Sync.',
+  'wrong-passphrase': 'Wrong passphrase for the synced data. Enter the current one under Settings → Sync.',
+}[err.code] || err.message);
+let pushTimer = null;
+
+function schedulePush() {
+  if (EPHEMERAL || !sync.loadConfig()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => syncNow({ quiet: true }), 3000);
+}
+
+/** Pulls if the gist is newer, pushes if this device is newer. */
+async function syncNow({ quiet = false } = {}) {
+  const config = sync.loadConfig();
+  if (EPHEMERAL || !config || syncStatus.busy) return;
+  syncStatus.busy = true;
+  try {
+    const { data: remote, encrypted } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
+    if (config.passphrase && !encrypted) {
+      // The passphrase was removed on another device: follow it instead of
+      // silently encrypting again with the old one.
+      delete config.passphrase;
+      sync.saveConfig(config);
+      toast('The passphrase was removed on another device, so this device stopped encrypting too.');
+    }
+    const action = sync.decide(state, remote);
+    if (action === 'pull') {
+      replaceState(migrate(remote));
+      if (!quiet) toast('Synced: loaded newer data from your other device');
+    } else if (action === 'push') {
+      await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase);
+      if (!quiet) toast('Synced: uploaded this device’s changes');
+    } else if (!quiet) {
+      toast('Already in sync');
+    }
+    syncStatus.lastOk = Date.now();
+    syncStatus.error = null;
+    syncStatus.locked = false;
+  } catch (err) {
+    // Nothing is uploaded after a failed read, so a device with the wrong (or
+    // no) passphrase can never overwrite the encrypted copy.
+    syncStatus.error = syncMessage(err);
+    syncStatus.locked = ['locked', 'wrong-passphrase'].includes(err.code);
+    if (!quiet || syncStatus.locked) toast(`Sync failed: ${syncStatus.error}`);
+    console.warn('Sync failed', err);
+  } finally {
+    syncStatus.busy = false;
+    if (currentRoute() === 'settings') render();
+  }
+}
+
+/** Swaps in a state without marking it as a local change. */
+function replaceState(next) {
+  for (const key of Object.keys(state)) delete state[key];
+  Object.assign(state, next);
+  persist(state);
+  applyTheme();
+  render();
+}
+
 // Everything a view needs. Views never touch localStorage directly.
 const ctx = {
   state,
+  readOnly: EPHEMERAL,
   today: () => localTodayISO(),
   plan: (fromIso, toIso) =>
     buildPlan({ roster: state.roster, templates: state.templates, sleep: state.settings }, fromIso, toIso),
-  /** Mutate state, persist, re-render. */
+  /** Mutate state, persist, re-render, and (if sync is on) upload soon after. */
   update(mutator, message) {
     mutator(state);
+    state.updatedAt = Date.now();
     persist(state);
     applyTheme();
     render();
     if (message) toast(message);
+    schedulePush();
   },
-  /** Swap in a whole new state (import / reset). */
+  /** Swap in a whole new state (import / reset). Counts as a local change. */
   replace(next, message) {
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, next);
     ctx.update(() => {}, message);
   },
   render: () => render(),
+  sync: {
+    status: syncStatus,
+    config: () => sync.loadConfig(),
+    now: () => syncNow(),
+    /** Connects with a token; creates a gist unless an existing id is given. */
+    async connect(token, existingId, passphrase = '') {
+      let gistId = existingId?.trim();
+      if (gistId) {
+        // Joining an existing gist: always take the synced copy, so a device
+        // with stale or test data can never overwrite the real one.
+        if (!sync.validGistId(gistId)) throw new Error('That doesn’t look like a gist id.');
+        let remote;
+        try {
+          remote = migrate(await sync.pullGist(gistId, token, fetch, passphrase));
+        } catch (err) {
+          throw new Error(syncMessage(err).replace(' under Settings → Sync', ' in the form'));
+        }
+        sync.saveConfig({ token, gistId, passphrase });
+        replaceState(remote);
+        syncStatus.lastOk = Date.now();
+        syncStatus.error = null;
+      } else {
+        state.updatedAt ||= Date.now();
+        persist(state);
+        gistId = await sync.createGist(token, state, fetch, passphrase);
+        sync.saveConfig({ token, gistId, passphrase });
+        syncStatus.lastOk = Date.now();
+        syncStatus.error = null;
+      }
+      return gistId;
+    },
+    /**
+     * Sets the passphrase on this device. With reencrypt, uploads this device's
+     * data under the new passphrase (or unencrypted if empty); other devices then
+     * need the new one. Without it, just unlocks and syncs.
+     */
+    async setPassphrase(passphrase, { reencrypt = false } = {}) {
+      const config = sync.loadConfig();
+      if (!config) return;
+      if (reencrypt) {
+        // Take in any newer data from other devices first, so nothing is lost.
+        await syncNow({ quiet: true });
+        if (syncStatus.error) throw new Error(syncStatus.error);
+        state.updatedAt = Date.now();
+        persist(state);
+        await sync.pushGist(config.token, config.gistId, state, fetch, passphrase);
+      }
+      sync.saveConfig({ ...config, passphrase });
+      syncStatus.locked = false;
+      syncStatus.error = null;
+      await syncNow({ quiet: reencrypt });
+      if (reencrypt) syncStatus.lastOk = Date.now();
+    },
+    disconnect() {
+      sync.saveConfig(null);
+      syncStatus.lastOk = null;
+      syncStatus.error = null;
+    },
+  },
 };
 
 function applyTheme() {
@@ -77,8 +221,28 @@ setInterval(() => {
   if (['today', 'tv'].includes(currentRoute()) && !typing) render();
 }, 60_000);
 
+// Coming back to the app (e.g. switching from the phone's home screen) re-syncs.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncNow({ quiet: true });
+});
+
 applyTheme();
 render();
+syncNow({ quiet: true });
+
+// Read-only TV link: load the synced data now and every 5 minutes.
+if (READ_ONLY_GIST) {
+  const refresh = async () => {
+    try {
+      replaceState(migrate(await sync.pullGist(READ_ONLY_GIST, null, fetch, localStorage.getItem(TV_KEY_STORE) || '')));
+    } catch (err) {
+      const hint = err.code ? 'This TV link needs the passphrase. Open the TV link copied from Settings → Sync once.' : err.message;
+      toast(`Couldn’t load synced data: ${hint}`);
+    }
+  };
+  refresh();
+  setInterval(refresh, 5 * 60_000);
+}
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered', err));

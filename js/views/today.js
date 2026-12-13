@@ -6,6 +6,7 @@ import { statusOn, streak } from '../habits.js';
 import { dueInfo, sortByDue, logContact } from '../people.js';
 import { esc, onAction, onForm } from '../ui.js';
 import { shiftChip, shiftLine, sleepLine, timeline } from '../components.js';
+import { FELL_ASLEEP, fellAsleepLabel } from '../checkins.js';
 
 const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
 
@@ -26,6 +27,33 @@ export function render(root, ctx) {
   const hasRoster = Array.from({ length: 14 }, (_, k) => addDays(today, k)).some((d) => state.roster[d]);
   const lastReview = state.reviews[0]?.date;
   const reviewDue = !lastReview || daysBetween(lastReview, today) >= 7;
+  // Data lives only in this browser: nudge for a backup every 2 weeks, unless sync covers it.
+  const lastBackup = state.settings.lastBackupAt;
+  const backupDue = !ctx.readOnly && !ctx.sync.config() && Object.keys(state.roster).length > 0
+    && (!lastBackup || Date.now() - lastBackup > 14 * 86_400_000);
+  // Morning check-in: offered once the sleep that ends today is over.
+  const wokeFrom = plan.sleeps.filter((s) => (s.type === 'main' || s.type === 'day') && isoOfAbs(s.end) === today && s.end <= now).pop();
+  const checkin = state.checkins?.[today];
+  const plannedHours = wokeFrom ? Math.round(((wokeFrom.end - wokeFrom.start) / 60) * 4) / 4 : 7.5;
+  const checkinHtml = checkin
+    ? `<section class="card"><div class="row"><h2>Last night</h2><button class="btn btn-small btn-ghost" data-action="redo-checkin">Edit</button></div>
+        <p>${'★'.repeat(checkin.quality)}<span class="muted">${'★'.repeat(5 - checkin.quality)}</span> · ${checkin.hours}h · fell asleep ${esc(fellAsleepLabel(checkin.fellAsleep))}${checkin.snoozed ? ' · snoozed' : ''}</p>
+        <p class="muted small">Patterns build up under <a href="#/habits">Habits → Sleep</a>.</p></section>`
+    : wokeFrom
+      ? `<section class="card card-accent"><h2>How did you sleep?</h2>
+        <form class="form" data-form="checkin">
+          <div class="stars" role="radiogroup" aria-label="Sleep quality">
+            ${[1, 2, 3, 4, 5].map((q) => `<label class="star"><input type="radio" name="quality" value="${q}" required><span>${q}</span></label>`).join('')}
+          </div>
+          <div class="form-row">
+            <label>Hours slept <input type="number" name="hours" min="0" max="16" step="0.25" value="${plannedHours}" required></label>
+            <label>Took to fall asleep <select name="fellAsleep">${FELL_ASLEEP.map((b) => `<option value="${b.value}">${b.label}</option>`).join('')}</select></label>
+          </div>
+          <label class="check"><input type="checkbox" name="snoozed"> Hit snooze / hard to get up</label>
+          <button class="btn btn-primary">Save</button>
+        </form></section>`
+      : '';
+
   const due = sortByDue(state.people, today).filter((p) => ['never', 'overdue', 'soon'].includes(dueInfo(p, today).status)).slice(0, 3);
 
   const eventsHtml = upcoming.length
@@ -72,6 +100,7 @@ export function render(root, ctx) {
     ${day.warnings.map((w) => `<div class="card card-warn">⚠️ ${esc(w)}</div>`).join('')}
 
     <div class="grid">
+      ${checkinHtml}
       <section class="card">
         <h2>Next 24 hours</h2>
         <ul class="events">${eventsHtml}</ul>
@@ -87,6 +116,12 @@ export function render(root, ctx) {
         <h2>People</h2>
         ${peopleHtml}
       </section>
+
+      ${backupDue ? `<section class="card">
+        <h2>Back up your data</h2>
+        <p class="small">${lastBackup ? 'Your last backup is over two weeks old.' : 'You haven’t made a backup yet.'} Everything lives only in this browser; clearing site data or losing the phone would wipe it.</p>
+        <div class="buttons"><a class="btn btn-primary" href="#/settings">Back up or turn on sync</a></div>
+      </section>` : ''}
 
       ${reviewDue ? `<section class="card card-accent">
         <h2>Weekly review</h2>
@@ -106,9 +141,21 @@ export function render(root, ctx) {
     else delete s.habitLog[today][id];
   }, 'Saved');
 
-  onForm(root, { log: (v, form) => setAmount(form.dataset.id, v.amount || 0) });
+  onForm(root, {
+    log: (v, form) => setAmount(form.dataset.id, v.amount || 0),
+    checkin: (v, form) => ctx.update((s) => {
+      s.checkins ??= {};
+      s.checkins[today] = {
+        quality: Number(form.querySelector('[name=quality]:checked').value),
+        hours: v.hours,
+        fellAsleep: Number(v.fellAsleep),
+        snoozed: v.snoozed,
+      };
+    }, 'Thanks. Logged.'),
+  });
   onAction(root, {
     done: (el) => setAmount(el.dataset.id, Number(el.dataset.target)),
+    'redo-checkin': () => ctx.update((s) => { delete s.checkins[today]; }),
     seen: (el) => ctx.update((s) => {
       s.people = s.people.map((p) => (p.id === el.dataset.id ? logContact(p, today) : p));
     }, 'Logged'),

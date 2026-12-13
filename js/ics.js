@@ -8,7 +8,7 @@ function stamp(abs) {
   return `${iso}T${fmtTime(abs).replace(':', '')}00`;
 }
 
-const escapeText = (s) => String(s).replace(/[\;,]/g, (c) => `\${c}`).replace(/\n/g, '\n');
+const escapeText = (s) => String(s).replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
 
 export function buildICS(plan, fromIso, toIso, now = new Date()) {
   const from = dayIndex(fromIso);

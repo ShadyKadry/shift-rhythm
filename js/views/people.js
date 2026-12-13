@@ -1,10 +1,14 @@
 // People: who you want to see more often, and when you're actually free.
 
-import { addDays, fmtDate, fmtTime, fmtDuration, weekdayMon0 } from '../dates.js';
+import { addDays, fmtDate, fmtTime, fmtDuration, weekdayMon0, nowAbs } from '../dates.js';
 import { freeWindows } from '../planner.js';
 import { dueInfo, sortByDue, logContact } from '../people.js';
 import { uid } from '../store.js';
-import { esc, onAction, onForm } from '../ui.js';
+import { esc, onAction, onForm, toast } from '../ui.js';
+import { availabilityLines, availabilityMessage } from '../availability.js';
+
+// Share-box options survive re-renders.
+const share = { weekendsOnly: false, eveningsOnly: false, to: '' };
 import { shiftChip } from '../components.js';
 
 const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
@@ -82,6 +86,20 @@ export function render(root, ctx) {
       <h2>Good times to meet</h2>
       <p class="muted small">Free blocks of 3h+ between 09:00 and 23:00 over the next 14 days, after shifts, commute and sleep.</p>
       ${slots ? `<ul class="list">${slots}</ul>` : '<p class="muted">No free blocks of 3h+ in the next two weeks.</p>'}
+    </section>
+    <section class="card">
+      <h2>Share when you're free</h2>
+      <p class="muted small">A ready-to-send message with your free times for the next 14 days. Paste it into WhatsApp or the group chat.</p>
+      <div class="form-row">
+        <label class="check"><input type="checkbox" data-share="weekendsOnly"${share.weekendsOnly ? ' checked' : ''}> Weekends only</label>
+        <label class="check"><input type="checkbox" data-share="eveningsOnly"${share.eveningsOnly ? ' checked' : ''}> Evenings only (from 17:00)</label>
+      </div>
+      <label class="small muted">For <select data-share="to"><option value="">a group / anyone</option>${sortByDue(state.people, today).map((p) => `<option${p.name === share.to ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <textarea class="share-text" rows="8" readonly data-share-text>${esc(availabilityMessage(availabilityLines(plan, today, 14, { ...share, notBefore: nowAbs() }), share.to))}</textarea>
+      <div class="buttons">
+        <button class="btn btn-primary" data-action="share-copy">Copy</button>
+        ${navigator.share ? '<button class="btn" data-action="share-send">Share…</button>' : ''}
+      </div>
     </section>`;
 
   onForm(root, {
@@ -97,7 +115,23 @@ export function render(root, ctx) {
     }, 'Saved'),
   });
 
+  root.querySelectorAll('[data-share]').forEach((el) => el.addEventListener('change', () => {
+    share[el.dataset.share] = el.type === 'checkbox' ? el.checked : el.value;
+    ctx.render();
+  }));
+
   onAction(root, {
+    'share-copy': async () => {
+      const text = root.querySelector('[data-share-text]').value;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Copied. Paste it into your chat.');
+      } catch {
+        root.querySelector('[data-share-text]').select();
+        toast('Select the text and copy it');
+      }
+    },
+    'share-send': () => navigator.share({ text: root.querySelector('[data-share-text]').value }).catch(() => {}),
     seen: (el) => ctx.update((s) => {
       s.people = s.people.map((p) => (p.id === el.dataset.id ? logContact(p, today) : p));
     }, 'Logged'),

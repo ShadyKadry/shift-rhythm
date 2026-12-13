@@ -2,6 +2,7 @@
 
 import { addDays, daysBetween, fmtDate } from '../dates.js';
 import { completion } from '../habits.js';
+import { summarize } from '../checkins.js';
 import { uid } from '../store.js';
 import { esc, onAction, onForm } from '../ui.js';
 
@@ -26,7 +27,9 @@ function weekSummary(state, today) {
   });
   const seen = state.people.filter((p) => (p.contacts || []).some((d) => daysBetween(from, d) >= 0 && daysBetween(d, today) >= 0)).map((p) => p.name);
   const shifts = Array.from({ length: 7 }, (_, k) => state.roster[addDays(from, k)]).filter(Boolean).length;
-  return { habits, seen, shifts };
+  const s = summarize(state.checkins || {}, state.roster, state.templates, today, 7);
+  const sleep = s.count ? `${s.quality.toFixed(1)}/5 over ${s.count} check-in${s.count === 1 ? "" : "s"}${s.byShift.length > 1 ? `, worst after ${s.byShift[0].name}` : ''}` : 'no check-ins';
+  return { habits, seen, shifts, sleep };
 }
 
 export function render(root, ctx) {
@@ -64,7 +67,8 @@ export function render(root, ctx) {
       <div class="summary">
         <p><strong>Past 7 days</strong> · ${summary.shifts} shifts</p>
         <ul>${summary.habits.map((h) => `<li>${esc(h)}</li>`).join('')}
-          <li>Saw: ${summary.seen.length ? esc(summary.seen.join(', ')) : 'nobody logged'}</li></ul>
+          <li>Saw: ${summary.seen.length ? esc(summary.seen.join(', ')) : 'nobody logged'}</li>
+          <li>Sleep: ${esc(summary.sleep)}</li></ul>
       </div>
       <form class="form" data-form="review">
         <label>What went well? <textarea name="wins" rows="2"></textarea></label>

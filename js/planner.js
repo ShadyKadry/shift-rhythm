@@ -1,7 +1,9 @@
 // Sleep planner: turns a roster into sleep blocks, events and tips.
 // Pure functions, no DOM. The rules are explained in docs/SLEEP-RULES.md.
 
-import { dayIndex, isoFromIndex, addDays, parseHM, fmtDuration, MIN_PER_DAY } from './dates.js';
+import { dayIndex, isoFromIndex, addDays, parseHM, fmtDuration, fmtDate, MIN_PER_DAY } from './dates.js';
+
+const weekdayName = (iso) => fmtDate(iso, { weekday: 'long' });
 
 export const DEFAULT_TEMPLATES = [
   { code: 'E', name: 'Early', start: '06:00', end: '14:00', color: '#f2b84b' },
@@ -24,6 +26,9 @@ export const DEFAULT_SLEEP = {
   preNightNap: 90,         // one full cycle before the first night
 };
 
+/** Minutes between getting home from a night shift and day sleep, unless the shift type sets its own. */
+export const POST_NIGHT_UNWIND = 20;
+
 /** Places a shift template on a date. Night-kind shifts run through the small hours. */
 export function shiftWindow(template, iso) {
   const day = dayIndex(iso) * MIN_PER_DAY;
@@ -34,7 +39,8 @@ export function shiftWindow(template, iso) {
   const end = day + e + (crossesMidnight ? MIN_PER_DAY : 0);
   // A late shift that ends at 00:30 is still a "day" shift for sleep purposes.
   const kind = crossesMidnight && e >= 4 * 60 ? 'night' : 'day';
-  return { code: template.code, name: template.name, color: template.color, date: iso, start, end, kind };
+  // template.unwind (optional) overrides the global unwind time after this shift type.
+  return { code: template.code, name: template.name, color: template.color, date: iso, start, end, kind, unwind: template.unwind };
 }
 
 /**
@@ -88,7 +94,7 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
 
     // 1) Coming off a night shift: sleep straight after getting home.
     if (prev?.kind === 'night') {
-      const start = prev.end + cfg.commute + 20;
+      const start = prev.end + cfg.commute + (prev.unwind ?? POST_NIGHT_UNWIND);
       let end;
       let type;
       if (cur?.kind === 'night') {
@@ -121,7 +127,7 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
 
     // 3) Main sleep starting this evening (not on a night shift: then you're at work).
     if (cur?.kind !== 'night') {
-      const earliest = cur ? cur.end + cfg.commute + cfg.unwind : -Infinity;
+      const earliest = cur ? cur.end + cfg.commute + (cur.unwind ?? cfg.unwind) : -Infinity;
       const prefMin = parseHM(cfg.preferredBedtime);
       // A bedtime like 00:30 means after midnight.
       const pref = i * MIN_PER_DAY + prefMin + (prefMin < 12 * 60 ? MIN_PER_DAY : 0);
@@ -141,7 +147,20 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
           day.tips.push(`Early start tomorrow: the plan has you in bed ${fmtDuration(pref - start)} before your usual time. Dim lights early.`);
         }
       } else {
-        start = Math.max(pref, earliest);
+        // Free tomorrow. If the day after starts early, ease in: move tonight's
+        // bedtime halfway towards tomorrow night's (at most 1h) instead of a big jump.
+        let target = pref;
+        const after = shiftOn(addDays(iso, 2));
+        if (after?.kind === 'day') {
+          const tomorrowBed = wakeBy(after) - cfg.sleepNeed - MIN_PER_DAY; // as a time tonight
+          const gap = pref - tomorrowBed;
+          if (gap > 60) {
+            const step = Math.min(60, Math.round(gap / 2 / 15) * 15);
+            target = pref - step;
+            day.tips.push(`Easing in: bedtime ${fmtDuration(step)} earlier tonight, so the ${after.name.toLowerCase()} shift on ${weekdayName(after.date)} isn’t a shock.`);
+          }
+        }
+        start = Math.max(target, earliest);
         end = start + cfg.sleepNeed;
       }
 

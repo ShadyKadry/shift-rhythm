@@ -86,3 +86,40 @@ test('timeline segments are clipped to the day', () => {
   assert.equal(shift.start, 0);
   assert.equal(shift.end, 360);
 });
+
+test('eases bedtime earlier the night before the night before an early shift', () => {
+  const p = plan({ '2027-01-06': 'E' }, '2027-01-04', '2027-01-06');
+  const mon = mains(p).find((b) => b.date === '2027-01-04');
+  const tue = mains(p).find((b) => b.date === '2027-01-05');
+  assert.equal(at(mon.start), '2027-01-04 22:30');
+  assert.equal(at(tue.start), '2027-01-05 21:15');
+  assert.match(p.days.get('2027-01-04').tips.join(' '), /1h earlier.*Wednesday/);
+});
+
+test('no easing when the gap is small', () => {
+  const p = plan({ '2027-01-06': 'WD' }, '2027-01-04', '2027-01-06');
+  // WD 07:00 -> wake 05:45 -> bed 22:15: 75 min gap -> half is 37.5, rounded to 45 min
+  assert.equal(at(mains(p).find((b) => b.date === '2027-01-04').start), '2027-01-04 22:45');
+  const late = plan({ '2027-01-06': 'L' }, '2027-01-04', '2027-01-06');
+  assert.equal(at(mains(late).find((b) => b.date === '2027-01-04').start), '2027-01-04 23:30');
+});
+
+test('a shift type can have its own unwind time', () => {
+  const templates = DEFAULT_TEMPLATES.map((t) => (t.code === 'L' ? { ...t, unwind: 120 } : t));
+  // Late ends 22:00, +30 commute +120 unwind = bed no earlier than 00:30.
+  const plan = buildPlan({ roster: { '2027-01-05': 'L', '2027-01-06': 'L' }, templates }, '2027-01-05', '2027-01-06');
+  const lateEnd = plan.shifts[0].end;
+  const night = plan.sleeps.find((b) => b.type === 'main' && b.start > lateEnd);
+  assert.equal(night.start - lateEnd, 150);
+  // Without the override, the general 60 min applies: bed at the preferred 23:30.
+  const plain = buildPlan({ roster: { '2027-01-05': 'L', '2027-01-06': 'L' } }, '2027-01-05', '2027-01-06');
+  assert.equal(plain.sleeps.find((b) => b.type === 'main' && b.start > lateEnd).start % 1440, 1410);
+});
+
+test('a night shift type with its own unwind delays day sleep', () => {
+  const templates = DEFAULT_TEMPLATES.map((t) => (t.code === 'N' ? { ...t, unwind: 50 } : t));
+  const plan = buildPlan({ roster: { '2027-01-05': 'N', '2027-01-06': 'N' }, templates }, '2027-01-05', '2027-01-07');
+  const end = plan.shifts[0].end;
+  const day = plan.sleeps.find((b) => b.start > end);
+  assert.equal(day.start - end, 30 + 50);
+});
