@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, GIST_FILE } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, GIST_FILE } from '../js/sync.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
 function fakeGitHub({ status = 200, truncated = false } = {}) {
@@ -97,4 +97,21 @@ test('pullGistInfo reports whether the gist was encrypted', async () => {
   assert.equal((await pullGistInfo(id, null, gh.fetchImpl, 'pw')).encrypted, false);
   await pushGist('tok', id, { version: 1, updatedAt: 2 }, gh.fetchImpl, 'pw');
   assert.deepEqual(await pullGistInfo(id, null, gh.fetchImpl, 'pw'), { data: { version: 1, updatedAt: 2 }, encrypted: true });
+});
+
+test('findGist picks the newest gist holding the sync file, with the token', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, auth: init.headers?.Authorization });
+    return { ok: true, status: 200, json: async () => [
+      { id: 'notes', updated_at: '2026-12-13T10:00:00Z', files: { 'notes.md': {} } },
+      { id: 'older', updated_at: '2026-12-01T10:00:00Z', files: { [GIST_FILE]: {} } },
+      { id: 'newer', updated_at: '2026-12-12T10:00:00Z', files: { [GIST_FILE]: {} } },
+    ] };
+  };
+  assert.equal(await findGist('tok', fetchImpl), 'newer');
+  assert.equal(calls[0].auth, 'Bearer tok');
+  assert.match(calls[0].url, /\/gists\?per_page=100$/);
+  const none = async () => ({ ok: true, status: 200, json: async () => [] });
+  assert.equal(await findGist('tok', none), null);
 });

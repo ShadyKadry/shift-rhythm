@@ -139,6 +139,14 @@ const ctx = {
     /** Connects with a token; creates a gist unless an existing id is given. */
     async connect(token, existingId, passphrase = '') {
       let gistId = existingId?.trim();
+      // No id given: join this account's existing sync gist if there is one,
+      // so every device after the first only needs a token.
+      if (!gistId) {
+        gistId = await sync.findGist(token, fetch);
+        if (gistId && !confirm('Found your synced Shift Rhythm data on GitHub.\n\nUse it on this device? This device\'s own data is replaced by the synced copy.')) {
+          throw new Error('Not connected. Nothing changed.');
+        }
+      }
       if (gistId) {
         // Joining an existing gist: always take the synced copy, so a device
         // with stale or test data can never overwrite the real one.

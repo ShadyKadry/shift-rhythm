@@ -113,4 +113,16 @@ export function decide(local, remote) {
   return 'same';
 }
 
-export const validGistId = (id) => /^[0-9a-f]{20,40}$/i.test(String(id || '').trim());
+/**
+ * Finds this app's sync gist on the token owner's account (the one holding
+ * GIST_FILE), so another device only needs a token, not the gist id.
+ * Returns the id of the most recently updated match, or null.
+ */
+export async function findGist(token, fetchImpl = fetch) {
+  const list = await call(fetchImpl, `${API}/gists?per_page=100`, { headers: headers(token) });
+  const mine = (Array.isArray(list) ? list : []).filter((g) => g.files?.[GIST_FILE]);
+  mine.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+  return mine[0]?.id ?? null;
+}
+
+export const validGistId =(id) => /^[0-9a-f]{20,40}$/i.test(String(id || '').trim());
