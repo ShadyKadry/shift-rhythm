@@ -80,7 +80,7 @@ async function syncNow({ quiet = false } = {}) {
   if (EPHEMERAL || !config || syncStatus.busy) return;
   syncStatus.busy = true;
   try {
-    const { data: remote, encrypted, files, owner } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
+    const { data: remote, encrypted, files, owner, feed } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
     if (owner && config.owner !== owner) { config.owner = owner; sync.saveConfig(config); }
     if (config.passphrase && !encrypted) {
       // The passphrase was removed on another device: follow it instead of
@@ -98,6 +98,12 @@ async function syncNow({ quiet = false } = {}) {
       if (!quiet) toast('Synced: uploaded this device’s changes');
     } else if (!quiet) {
       toast('Already in sync');
+    }
+    // Keep the calendar feed current even when no data changed (a new day, or a
+    // fixed feed format after an app update).
+    if (action !== 'push') {
+      const extra = feedFiles(state, files);
+      if (sync.feedNeedsUpdate(extra, feed)) await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase, extra);
     }
     syncStatus.lastOk = Date.now();
     syncStatus.error = null;

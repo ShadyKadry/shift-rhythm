@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, GIST_FILE, FEED_FILE } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, feedNeedsUpdate, GIST_FILE, FEED_FILE } from '../js/sync.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
 function fakeGitHub({ status = 200, truncated = false } = {}) {
@@ -126,4 +126,14 @@ test('pushGist can write and delete the calendar feed next to the data', async (
   await pushGist('tok', id, { version: 1 }, gh.fetchImpl, 'pw', { [FEED_FILE]: null });
   assert.equal(gh.calls.at(-1).body.files[FEED_FILE], null);
   assert.equal(feedUrl('someone', 'abc'), 'https://gist.githubusercontent.com/someone/abc/raw/shift-rhythm.ics');
+});
+
+test('feedNeedsUpdate ignores the build time but catches real changes and deletes', () => {
+  const a = 'BEGIN:VCALENDAR\r\nDTSTAMP:20261213T100000Z\r\nDTSTART;TZID=Europe/Berlin:20270105T060000\r\nEND:VCALENDAR\r\n';
+  const sameButLater = a.replace('20261213T100000Z', '20261214T090000Z');
+  assert.equal(feedNeedsUpdate({ [FEED_FILE]: { content: sameButLater } }, a), false);
+  assert.equal(feedNeedsUpdate({ [FEED_FILE]: { content: a.replace(';TZID=Europe/Berlin', '') } }, a), true);
+  assert.equal(feedNeedsUpdate({ [FEED_FILE]: { content: a } }, null), true);
+  assert.equal(feedNeedsUpdate({ [FEED_FILE]: null }, a), true);
+  assert.equal(feedNeedsUpdate({}, a), false);
 });
