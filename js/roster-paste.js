@@ -20,8 +20,20 @@ export const SHIFT_SET = [
   { code: 'LT', name: 'Langer Tag', start: '06:00', end: '18:00', color: '#f08a5d', from: 'WD' },
   { code: 'NL', name: 'Lange Nacht', start: '18:00', end: '06:00', color: '#2bb0a2', from: 'WN' },
   { code: 'T', name: 'Tagschicht (home office, flexible)', start: '09:00', end: '17:00', color: '#a78bfa', commute: 0, habitsLike: 'F' },
-  { code: 'Ts', name: 'Springer (on call, else day shift)', start: '09:00', end: '17:00', color: '#e879a6', habitsLike: 'F' },
+  { code: 'Ts', name: 'Springer (on call, else day shift)', start: '09:00', end: '17:00', color: '#e879a6', commute: 0, habitsLike: 'F' },
 ];
+
+/**
+ * Brings shift types added by an older version up to date: Springer days are
+ * worked from home (v1.6.1), so a Ts added before that gets commute 0 unless
+ * you've set one yourself. Returns true if anything changed.
+ */
+export function updateShiftSet(state) {
+  const ts = state.templates?.find((t) => t.code === 'Ts' && /^Springer/.test(t.name || ''));
+  if (!ts || ts.commute !== undefined) return false;
+  ts.commute = 0;
+  return true;
+}
 
 /**
  * Reads one spreadsheet row. Cells are tab-separated when copied from Excel;

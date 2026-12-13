@@ -70,3 +70,12 @@ test('a shift type can have its own commute: 0 for home office', async () => {
   assert.equal(wake(office), 4 * 60 + 30);
   assert.equal(wake(home), 7 * 60);
 });
+
+test('a Springer type from v1.6 gets commute 0 on load, unless you set one', async () => {
+  const { migrate } = await import('../js/store.js');
+  const s = defaultState();
+  s.templates.push({ code: 'Ts', name: 'Springer (on call, else day shift)', start: '09:00', end: '17:00', color: '#e879a6' });
+  assert.equal(migrate(JSON.parse(JSON.stringify(s))).templates.at(-1).commute, 0);
+  s.templates.at(-1).commute = 20;
+  assert.equal(migrate(JSON.parse(JSON.stringify(s))).templates.at(-1).commute, 20);
+});
