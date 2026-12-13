@@ -2,6 +2,7 @@
 
 import { DEFAULT_TEMPLATES, DEFAULT_SLEEP } from './planner.js';
 import { localTodayISO } from './dates.js';
+import { updateShiftSet } from './roster-paste.js';
 
 const KEY = 'shift-rhythm:v1';
 export const SCHEMA_VERSION = 1;
@@ -46,6 +47,7 @@ export function migrate(doc) {
   for (const key of ['templates', 'habits', 'people', 'goals', 'reviews', 'repertoire']) {
     if (!Array.isArray(merged[key])) throw new Error(`Backup field "${key}" is not a list.`);
   }
+  updateShiftSet(merged);
   return merged;
 }
 
