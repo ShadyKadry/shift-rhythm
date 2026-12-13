@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.2 (2026-12-13)
+- **Home button** in the top bar: one tap back to [Home](https://shadykadry.github.io/), the page with all your apps.
+
 ## 1.8.1 (2026-12-13)
 
 ### Fixed
