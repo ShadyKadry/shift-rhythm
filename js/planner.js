@@ -39,8 +39,8 @@ export function shiftWindow(template, iso) {
   const end = day + e + (crossesMidnight ? MIN_PER_DAY : 0);
   // A late shift that ends at 00:30 is still a "day" shift for sleep purposes.
   const kind = crossesMidnight && e >= 4 * 60 ? 'night' : 'day';
-  // template.unwind (optional) overrides the global unwind time after this shift type.
-  return { code: template.code, name: template.name, color: template.color, date: iso, start, end, kind, unwind: template.unwind };
+  // template.unwind and template.commute (optional) override the global settings for this shift type.
+  return { code: template.code, name: template.name, color: template.color, date: iso, start, end, kind, unwind: template.unwind, commute: template.commute };
 }
 
 /**
@@ -54,7 +54,8 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
     const t = byCode.get(roster[iso]);
     return t ? shiftWindow(t, iso) : null;
   };
-  const wakeBy = (shift) => shift.start - cfg.commute - cfg.getReady;
+  const commuteFor = (shift) => shift.commute ?? cfg.commute;
+  const wakeBy = (shift) => shift.start - commuteFor(shift) - cfg.getReady;
 
   const days = new Map();
   const sleeps = [];
@@ -87,14 +88,14 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
 
     if (cur) {
       shifts.push(cur);
-      events.push({ at: cur.start - cfg.commute, kind: 'leave', label: 'Leave for work' });
+      if (commuteFor(cur) > 0) events.push({ at: cur.start - commuteFor(cur), kind: 'leave', label: 'Leave for work' });
       events.push({ at: cur.start, kind: 'shift', label: `${cur.name} shift starts` });
       events.push({ at: cur.end, kind: 'shift-end', label: `${cur.name} shift ends` });
     }
 
     // 1) Coming off a night shift: sleep straight after getting home.
     if (prev?.kind === 'night') {
-      const start = prev.end + cfg.commute + (prev.unwind ?? POST_NIGHT_UNWIND);
+      const start = prev.end + commuteFor(prev) + (prev.unwind ?? POST_NIGHT_UNWIND);
       let end;
       let type;
       if (cur?.kind === 'night') {
@@ -127,7 +128,7 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
 
     // 3) Main sleep starting this evening (not on a night shift: then you're at work).
     if (cur?.kind !== 'night') {
-      const earliest = cur ? cur.end + cfg.commute + (cur.unwind ?? cfg.unwind) : -Infinity;
+      const earliest = cur ? cur.end + commuteFor(cur) + (cur.unwind ?? cfg.unwind) : -Infinity;
       const prefMin = parseHM(cfg.preferredBedtime);
       // A bedtime like 00:30 means after midnight.
       const pref = i * MIN_PER_DAY + prefMin + (prefMin < 12 * 60 ? MIN_PER_DAY : 0);
@@ -214,7 +215,7 @@ export function freeWindows(plan, iso, { from = '09:00', to = '23:00', minMinute
   const winEnd = base + parseHM(to);
   const c = plan.cfg.commute;
   const busy = [
-    ...plan.shifts.map((s) => [s.start - c, s.end + c]),
+    ...plan.shifts.map((s) => [s.start - (s.commute ?? c), s.end + (s.commute ?? c)]),
     ...plan.sleeps.map((s) => [s.start, s.end]),
   ]
     .filter(([s, e]) => e > winStart && s < winEnd)

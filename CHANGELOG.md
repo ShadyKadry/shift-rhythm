@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 (2026-12-13)
+
+### Added
+- **Paste from the roster spreadsheet** (Roster): copy your whole row from the Excel roster and paste it. One cell per day; `/` is a day off, `U` is Urlaub, empty cells stay unplanned, and the name and totals columns are ignored. A confirmation shows what will change before anything is saved. A roster link (`#/roster?from=…&row=…`) fills the form in for you.
+- **Control-room shift types**, added on first import: F Frühschicht 06–14, S Spätschicht 14–22, Na Nachtschicht 22–06, LT Langer Tag 06–18, NL Lange Nacht 18–06, T Tagschicht (home office), Ts Springer (on call). The example types become these in place (E → F, L → S, N → Na, WD → LT, WN → NL), keeping their colours, unwind times, habit targets and painted days.
+- **Commute per shift type** (Settings → Shift types), like unwind time. T (home office) has 0 min: no "Leave for work" and no early alarm for a commute. A roster link can also set your default commute (`&commute=45`).
+- **Urlaub** (`U`) as a brush on the calendar. It shows on the roster and counts as a day off everywhere else (sleep plan, habits, hours, sleep stats, Cloud Study).
+
+### Fixed
+- Saving a shift type turned its code into capitals (Na → NA, Ts → TS), so it no longer matched the roster spreadsheet. Codes are now kept as typed; duplicates are still caught regardless of case.
+- Saving a shift type with the unwind box empty stored 0 minutes instead of using the default.
+
 ## 1.5.0 (2026-12-12)
 
 ### Added
