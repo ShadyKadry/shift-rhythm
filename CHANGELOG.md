@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 (2026-12-13)
+
+### Added
+- **Google Calendar feed** (Settings → Sync, needs sync on): publishes your shifts (a week back, a year ahead) as a calendar file next to your sync data and gives you a link to subscribe to in Google Calendar (Add calendar → From URL). It updates whenever you sync; Google re-reads it on its own schedule, usually within a few hours. Shifts only by default, sleep times optional. The feed is not encrypted (Google has to read it): it holds shift and sleep times only, no names, notes or goals. Turning it off deletes the file.
+
 ## 1.7.0 (2026-12-13)
 
 ### Changed

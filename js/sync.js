@@ -15,6 +15,8 @@
 import { encryptJSON, decryptJSON, isEncrypted } from './crypto.js';
 
 export const GIST_FILE = 'shift-rhythm.json';
+/** Optional, unencrypted calendar feed in the same gist, for Google Calendar to subscribe to. */
+export const FEED_FILE = 'shift-rhythm.ics';
 const API = 'https://api.github.com';
 const CONFIG_KEY = 'shift-rhythm:sync';
 
@@ -65,13 +67,17 @@ export async function createGist(token, state, fetchImpl = fetch, passphrase = '
   return gist.id;
 }
 
-export async function pushGist(token, gistId, state, fetchImpl = fetch, passphrase = '') {
+/** extraFiles: more gist files to write ({ name: { content } }) or delete ({ name: null }). */
+export async function pushGist(token, gistId, state, fetchImpl = fetch, passphrase = '', extraFiles = {}) {
   await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, {
     method: 'PATCH',
     headers: { ...headers(token), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ files: { [GIST_FILE]: { content: await payload(state, passphrase) } } }),
+    body: JSON.stringify({ files: { ...extraFiles, [GIST_FILE]: { content: await payload(state, passphrase) } } }),
   });
 }
+
+/** The calendar feed's permanent address (always the latest version). */
+export const feedUrl = (owner, gistId) => `https://gist.githubusercontent.com/${owner}/${gistId}/raw/${FEED_FILE}`;
 
 /**
  * Returns the state stored in the gist (token optional for reading).
@@ -81,7 +87,7 @@ export async function pullGist(gistId, token, fetchImpl = fetch, passphrase = ''
   return (await pullGistInfo(gistId, token, fetchImpl, passphrase)).data;
 }
 
-/** Like pullGist, but also says whether the gist was encrypted: { data, encrypted }. */
+/** Like pullGist, but also returns { data, encrypted, files: [names], owner: login }. */
 export async function pullGistInfo(gistId, token, fetchImpl = fetch, passphrase = '') {
   const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
   const file = gist.files?.[GIST_FILE];
@@ -89,8 +95,9 @@ export async function pullGistInfo(gistId, token, fetchImpl = fetch, passphrase 
   // Large files are truncated in the API response; fetch the raw copy then.
   const text = file.truncated ? await (await fetchImpl(file.raw_url)).text() : file.content;
   const data = JSON.parse(text);
-  if (!isEncrypted(data)) return { data, encrypted: false };
-  return { data: await decryptJSON(data, passphrase), encrypted: true };
+  const meta = { files: Object.keys(gist.files || {}), owner: gist.owner?.login || null };
+  if (!isEncrypted(data)) return { data, encrypted: false, ...meta };
+  return { data: await decryptJSON(data, passphrase), encrypted: true, ...meta };
 }
 
 /** True if the gist's data is passphrase-encrypted (reads the gist). */

@@ -79,3 +79,15 @@ test('a Springer type from v1.6 gets commute 0 on load, unless you set one', asy
   s.templates.at(-1).commute = 20;
   assert.equal(migrate(JSON.parse(JSON.stringify(s))).templates.at(-1).commute, 20);
 });
+
+test('the calendar feed can leave out sleep times', async () => {
+  const { buildPlan } = await import('../js/planner.js');
+  const { buildICS } = await import('../js/ics.js');
+  const templates = SHIFT_SET.map(({ from, habitsLike, ...t }) => t);
+  const plan = buildPlan({ roster: { '2027-01-05': 'F' } , templates, sleep: {} }, '2027-01-04', '2027-01-06');
+  const shiftsOnly = buildICS(plan, '2027-01-04', '2027-01-06', new Date(0), { sleep: false, name: 'Shifts (Shift Rhythm)' });
+  assert.match(shiftsOnly, /SUMMARY:Frühschicht shift/);
+  assert.doesNotMatch(shiftsOnly, /SUMMARY:Sleep/);
+  assert.match(shiftsOnly, /X-WR-CALNAME:Shifts \(Shift Rhythm\)/);
+  assert.match(buildICS(plan, '2027-01-04', '2027-01-06', new Date(0)), /SUMMARY:Sleep/);
+});

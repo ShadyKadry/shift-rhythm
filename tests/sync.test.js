@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, GIST_FILE } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, GIST_FILE, FEED_FILE } from '../js/sync.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
 function fakeGitHub({ status = 200, truncated = false } = {}) {
@@ -96,7 +96,8 @@ test('pullGistInfo reports whether the gist was encrypted', async () => {
   const id = await createGist('tok', { version: 1, updatedAt: 1 }, gh.fetchImpl);
   assert.equal((await pullGistInfo(id, null, gh.fetchImpl, 'pw')).encrypted, false);
   await pushGist('tok', id, { version: 1, updatedAt: 2 }, gh.fetchImpl, 'pw');
-  assert.deepEqual(await pullGistInfo(id, null, gh.fetchImpl, 'pw'), { data: { version: 1, updatedAt: 2 }, encrypted: true });
+  const info = await pullGistInfo(id, null, gh.fetchImpl, 'pw');
+  assert.deepEqual({ data: info.data, encrypted: info.encrypted, files: info.files }, { data: { version: 1, updatedAt: 2 }, encrypted: true, files: [GIST_FILE] });
 });
 
 test('findGist picks the newest gist holding the sync file, with the token', async () => {
@@ -114,4 +115,15 @@ test('findGist picks the newest gist holding the sync file, with the token', asy
   assert.match(calls[0].url, /\/gists\?per_page=100$/);
   const none = async () => ({ ok: true, status: 200, json: async () => [] });
   assert.equal(await findGist('tok', none), null);
+});
+
+test('pushGist can write and delete the calendar feed next to the data', async () => {
+  const gh = fakeGitHub();
+  const id = await createGist('tok', { version: 1 }, gh.fetchImpl);
+  await pushGist('tok', id, { version: 1 }, gh.fetchImpl, 'pw', { [FEED_FILE]: { content: 'BEGIN:VCALENDAR' } });
+  assert.deepEqual(Object.keys(gh.calls.at(-1).body.files).sort(), [FEED_FILE, GIST_FILE].sort());
+  assert.equal(gh.calls.at(-1).body.files[FEED_FILE].content, 'BEGIN:VCALENDAR');
+  await pushGist('tok', id, { version: 1 }, gh.fetchImpl, 'pw', { [FEED_FILE]: null });
+  assert.equal(gh.calls.at(-1).body.files[FEED_FILE], null);
+  assert.equal(feedUrl('someone', 'abc'), 'https://gist.githubusercontent.com/someone/abc/raw/shift-rhythm.ics');
 });

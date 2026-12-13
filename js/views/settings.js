@@ -5,6 +5,7 @@ import { buildICS } from '../ics.js';
 import { shiftWindow, POST_NIGHT_UNWIND } from '../planner.js';
 import { defaultState, exportJSON, importJSON } from '../store.js';
 import { esc, onAction, onForm, download, toast } from '../ui.js';
+import { feedUrl } from '../sync.js';
 
 const num = (name, label, value, attrs = '') =>
   `<label>${label} <input type="number" name="${name}" value="${value}" ${attrs} required></label>`;
@@ -103,7 +104,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.7 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.8 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -212,6 +213,19 @@ export function render(root, ctx) {
       ctx.render();
       toast('Sync turned off on this device');
     },
+    'feed-on': () => ctx.update((st) => { st.settings.calendarFeed = true; }, 'Calendar feed on: uploading…'),
+    'feed-off': () => ctx.update((st) => { st.settings.calendarFeed = false; }, 'Calendar feed off. Remove the calendar in Google too.'),
+    'feed-sleep': () => ctx.update((st) => { st.settings.calendarFeedSleep = !st.settings.calendarFeedSleep; }),
+    'copy-feed': async () => {
+      const link = root.querySelector('[data-feed-link]').value;
+      try {
+        await navigator.clipboard.writeText(link);
+        toast('Calendar link copied');
+      } catch {
+        root.querySelector('[data-feed-link]').select();
+        toast('Select and copy the link');
+      }
+    },
     'copy-tv': async () => {
       const link = root.querySelector('[data-tv-link]').value;
       try {
@@ -279,6 +293,7 @@ function syncCard(ctx) {
       <h3>TV link (read-only, no token)</h3>
       <p class="muted small">Open this once in the Fire TV's Silk browser and bookmark it. It shows the TV view with your synced data and refreshes every 5 minutes.${cfg.passphrase ? ' The link contains your passphrase after the <code>#</code> (browsers never send that part to a server); the TV remembers it, so only share it with your own devices.' : ''}</p>
       <div class="copy-row"><input readonly data-tv-link value="${esc(tvLink)}" aria-label="TV link"><button class="btn btn-small" data-action="copy-tv">Copy</button></div>
+      ${calendarFeedSection(ctx.state, cfg)}
       ${privacy}
     </section>`;
   }
@@ -299,6 +314,28 @@ function syncCard(ctx) {
     </form>
     ${privacy}
   </section>`;
+}
+
+function calendarFeedSection(state, cfg) {
+  const on = state.settings.calendarFeed;
+  if (!on) {
+    return `<h3>Google Calendar</h3>
+      <p class="muted small">Put your shifts in Google Calendar and keep them up to date: the app publishes them as a calendar feed next to your sync data, and Google subscribes to it.</p>
+      <button class="btn" data-action="feed-on">Turn on calendar feed</button>`;
+  }
+  const url = cfg.owner ? feedUrl(cfg.owner, cfg.gistId) : '';
+  return `<h3>Google Calendar <span class="pill pill-ok">on</span></h3>
+    ${url ? `<div class="copy-row"><input readonly data-feed-link value="${esc(url)}" aria-label="Calendar feed link"><button class="btn btn-small" data-action="copy-feed">Copy</button></div>
+    <ol class="small steps">
+      <li>On a computer, open <a href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Google Calendar → Add calendar → From URL</a>. (The phone app can't add one; it shows up there by itself afterwards.)</li>
+      <li>Paste the link above and click <strong>Add calendar</strong>. It's called “Shifts (Shift Rhythm)”.</li>
+      <li>On your phone, in Google Calendar → Settings, tap the new calendar and turn on <strong>Sync</strong> if it's off.</li>
+    </ol>
+    <p class="muted small">Changes you make here reach Google Calendar on its own schedule, usually within a few hours (Google decides, not the app).</p>`
+    : '<p class="muted small">Getting the link… tap <strong>Sync now</strong> if it doesn’t appear.</p>'}
+    <label class="check"><input type="checkbox" data-action="feed-sleep" ${state.settings.calendarFeedSleep ? 'checked' : ''}> Also show sleep times</label>
+    <p class="muted small">The feed isn't encrypted (Google has to read it): anyone with this link sees your shift times${state.settings.calendarFeedSleep ? ' and sleep times' : ''}. No names, notes or goals are in it.</p>
+    <button class="btn btn-small btn-ghost btn-danger" data-action="feed-off">Turn off calendar feed</button>`;
 }
 
 function passphraseSection(cfg, st) {
