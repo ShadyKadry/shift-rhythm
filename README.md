@@ -13,7 +13,7 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 | Screen | What you get |
 |--------|--------------|
 | **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
-| **Roster** | Paint shifts onto a month calendar, fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. |
+| **Roster** | Paint shifts onto a month calendar, paste a whole row from the work roster spreadsheet (`F S Na T Ts LT NL`, `/` off, `U` Urlaub), fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. |
 | **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes and a copy-ready question for any chatbot, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
 | **People** | How often you want to see each person, who's overdue, free 3h+ windows in the next two weeks, and a ready-to-paste "here's when I'm free" message for WhatsApp. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
@@ -64,6 +64,7 @@ js/
   people.js       contact due dates (pure, tested)
   ics.js          calendar export (pure, tested)
   ics-import.js   roster import from .ics (pure, tested)
+  roster-paste.js roster import from a pasted spreadsheet row, control-room shift set (pure, tested)
   checkins.js     sleep check-in stats (pure, tested)
   advice.js       settings suggestions from check-ins (pure, tested)
   availability.js free-times message (pure, tested)
@@ -86,6 +87,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - [x] Sync between phone, tablet and TV via a secret GitHub Gist (v1.2)
 - [x] Import the roster from a calendar `.ics` file (v1.1)
+- [x] Paste the roster row from the work spreadsheet, with the control-room shift codes and Urlaub (v1.6)
 - [x] Morning check-in with sleep stats per shift type (v1.1)
 - [x] Guitar repertoire and metronome (v1.1)
 - [x] Ease bedtime earlier before early shifts (v1.1)

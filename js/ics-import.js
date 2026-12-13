@@ -10,6 +10,8 @@ const ALIASES = {
   L: ['late', 'spät', 'spaet', 'spätdienst', 'spaetdienst', 'evening'],
   N: ['night', 'nacht', 'nachtdienst'],
 };
+// The control-room codes (F, S, Na) match the same words.
+Object.assign(ALIASES, { F: ALIASES.E, S: ALIASES.L, Na: ALIASES.N, T: ['tagschicht', 'tagdienst'], Ts: ['springer', 'springerschicht'] });
 
 /** Unfolds lines and reads every VEVENT's DTSTART / DTEND / SUMMARY. */
 export function parseICS(text) {

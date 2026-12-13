@@ -55,7 +55,11 @@ export function coachPrompt({ summary, templates, settings, roster, today, days 
   lines.push(
     '',
     '## My next 14 days',
-    next.map((iso) => `${WEEKDAYS[weekdayMon0(iso)]} ${roster[iso] || 'off'}`).join(', '),
+    next.map((iso) => {
+      const code = roster[iso];
+      const label = templates.some((t) => t.code === code) ? code : code === 'U' ? 'vacation' : 'off';
+      return `${WEEKDAYS[weekdayMon0(iso)]} ${label}`;
+    }).join(', '),
     '',
     'Codes are the shift types above; "off" is a day off.',
   );

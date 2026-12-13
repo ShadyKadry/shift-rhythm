@@ -25,6 +25,7 @@ export function render(root, ctx) {
         <label>Colour <input type="color" name="color" value="${esc(t.color)}"></label>
       </div>
       <label class="small">Unwind after this shift, min <span class="muted">(empty = the default ${defaultUnwind(t)} min${shiftWindow(t, '2027-01-04').kind === 'night' ? ', then day sleep' : ''})</span> <input type="number" name="unwind" min="0" max="240" step="5" value="${t.unwind ?? ''}" placeholder="${defaultUnwind(t)}"></label>
+      <label class="small">Commute for this shift, min <span class="muted">(empty = the default ${state.settings.commute} min, 0 = home office)</span> <input type="number" name="commute" min="0" max="180" step="5" value="${t.commute ?? ''}" placeholder="${state.settings.commute}"></label>
       <div class="row-end">
         <button type="button" class="btn btn-small btn-ghost btn-danger" data-action="delete-template" data-index="${i}">Delete</button>
         <button class="btn btn-small">Save</button>
@@ -102,7 +103,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.5 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.6 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -138,14 +139,17 @@ export function render(root, ctx) {
     theme: (v) => ctx.update((st) => { st.settings.theme = v.theme; }),
     template: (v, form) => {
       const i = Number(form.dataset.index);
-      const code = v.code.toUpperCase();
+      const code = v.code.trim();
       const old = state.templates[i];
-      if (code === 'OFF' || state.templates.some((t, j) => j !== i && t.code === code)) return toast('That code is already used');
+      if (!code || code.toLowerCase() === 'off' || code === 'U' || state.templates.some((t, j) => j !== i && t.code.toLowerCase() === code.toLowerCase())) return toast('That code is already used');
       ctx.update((st) => {
-        const { unwind, ...rest } = v;
+        const { unwind, commute, ...rest } = v;
         st.templates[i] = { ...old, ...rest, code };
-        if (unwind === '' || unwind === undefined) delete st.templates[i].unwind;
+        // Number inputs come back as null when empty: that means "use the default", not 0.
+        if (unwind === '' || unwind === undefined || unwind === null) delete st.templates[i].unwind;
         else st.templates[i].unwind = Number(unwind);
+        if (commute === '' || commute === undefined || commute === null) delete st.templates[i].commute;
+        else st.templates[i].commute = Number(commute);
         if (code !== old.code) {
           // Keep the roster and habit targets pointing at the renamed code.
           for (const [d, c] of Object.entries(st.roster)) if (c === old.code) st.roster[d] = code;
@@ -171,8 +175,8 @@ export function render(root, ctx) {
       }
     },
     'add-template': (v) => {
-      const code = v.code.toUpperCase();
-      if (code === 'OFF' || state.templates.some((t) => t.code === code)) return toast('That code is already used');
+      const code = v.code.trim();
+      if (!code || code.toLowerCase() === 'off' || code === 'U' || state.templates.some((t) => t.code.toLowerCase() === code.toLowerCase())) return toast('That code is already used');
       ctx.update((st) => { st.templates.push({ ...v, code }); }, 'Shift type added');
     },
   });

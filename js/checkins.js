@@ -30,7 +30,8 @@ export function summarize(checkins, roster, templates, endIso, days) {
   const names = new Map(templates.map((t) => [t.code, t.name]));
   const entries = Object.entries(checkins)
     .filter(([iso]) => daysBetween(iso, endIso) >= 0 && daysBetween(iso, endIso) < days)
-    .map(([iso, c]) => ({ ...c, after: roster[addDays(iso, -1)] || 'off' }));
+    // Urlaub, or any code without a shift type, counts as a day off.
+    .map(([iso, c]) => ({ ...c, after: names.has(roster[addDays(iso, -1)]) ? roster[addDays(iso, -1)] : 'off' }));
 
   const groups = new Map();
   for (const e of entries) groups.set(e.after, [...(groups.get(e.after) || []), e]);

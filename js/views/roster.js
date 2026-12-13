@@ -5,7 +5,9 @@ import { esc, onAction, onForm, toast } from '../ui.js';
 import { timeline } from '../components.js';
 import { parseICS, matchShifts } from '../ics-import.js';
 import { monthHours } from '../hours.js';
+import { VACATION, SHIFT_SET, parseRosterRow, applyRosterDays, missingShiftTypes, adoptShiftSet } from '../roster-paste.js';
 
+const longDate = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
 const hrs = (min) => (min / 60).toFixed(min % 60 ? 1 : 0).replace('.0', '');
 
 // Screen state that doesn't need saving.
@@ -25,6 +27,16 @@ export function render(root, ctx) {
   monthIso ??= firstOfMonth(today);
   brush ??= state.templates[0]?.code ?? 'off';
   const byCode = new Map(state.templates.map((t) => [t.code, t]));
+  const vacation = { code: VACATION, name: 'Urlaub', color: '#8a8fa8' };
+  const cellType = (code) => byCode.get(code) ?? (code === VACATION ? vacation : null);
+  // A roster link (#/roster?from=…&row=…) pre-fills the paste form; nothing changes until you tap Import.
+  const linkQuery = new URLSearchParams(location.hash.split('?')[1] || '');
+  const linkRow = linkQuery.get('row');
+  const linkFrom = /^\d{4}-\d{2}-\d{2}$/.test(linkQuery.get('from') || '') ? linkQuery.get('from') : null;
+  // Optional: the link can also carry the commute in minutes, applied with the import.
+  const linkCommute = /^\d{1,3}$/.test(linkQuery.get('commute') || '') && Number(linkQuery.get('commute')) <= 180
+    ? Number(linkQuery.get('commute')) : null;
+  const setCommute = linkRow && linkCommute !== null && linkCommute !== state.settings.commute ? linkCommute : null;
 
   const nextMonth = shiftMonth(monthIso, 1);
   const daysInMonth = daysBetween(monthIso, nextMonth);
@@ -33,18 +45,19 @@ export function render(root, ctx) {
   for (let k = 0; k < lead; k++) cells.push('<span class="cal-cell cal-empty"></span>');
   for (let k = 0; k < daysInMonth; k++) {
     const iso = addDays(monthIso, k);
-    const t = byCode.get(state.roster[iso]);
+    const t = cellType(state.roster[iso]);
     const cls = ['cal-cell', iso === today ? 'cal-today' : '', weekdayMon0(iso) >= 5 ? 'cal-weekend' : '', t ? 'cal-set' : ''].join(' ');
     cells.push(`<button class="${cls}" data-action="paint" data-date="${iso}" ${t ? `style="--c:${esc(t.color)}"` : ''} aria-label="${esc(fmtDate(iso))}: ${t ? esc(t.name) : 'off'}">
       <span class="cal-day">${k + 1}</span><span class="cal-code">${t ? esc(t.code) : ''}</span></button>`);
   }
 
-  const brushes = [...state.templates.map((t) => ({ code: t.code, name: t.name, color: t.color })), { code: 'off', name: 'Off / clear', color: 'transparent' }]
+  const brushes = [...state.templates.map((t) => ({ code: t.code, name: t.name, color: t.color })), vacation, { code: 'off', name: 'Off / clear', color: 'transparent' }]
     .map((b) => `<button class="brush${b.code === brush ? ' brush-active' : ''}" data-action="brush" data-code="${esc(b.code)}" style="--c:${esc(b.color)}">
       <span class="chip ${b.code === 'off' ? 'chip-off' : ''}" style="--c:${esc(b.color)}">${b.code === 'off' ? '–' : esc(b.code)}</span> ${esc(b.name)}</button>`).join('');
 
   const plan = ctx.plan(addDays(today, -1), addDays(today, 14));
-  const codes = state.templates.map((t) => t.code).join(' ');
+  const codes = [...state.templates.map((t) => t.code), VACATION].join(' ');
+  const pasteCodes = [...new Set([...state.templates.map((t) => t.code), ...SHIFT_SET.map((p) => p.code)])];
 
   root.innerHTML = `
     <h1>Roster</h1>
@@ -61,6 +74,16 @@ export function render(root, ctx) {
         ${cells.join('')}
       </div>
       <div class="row-end"><button class="btn btn-small btn-ghost" data-action="clear-month">Clear this month</button></div>
+    </section>
+
+    <section class="card${linkRow ? ' card-accent' : ''}" id="paste">
+      <h2>Paste from the roster spreadsheet</h2>
+      <p class="muted small">${linkRow ? '<strong>Your roster is filled in below.</strong> Check the first day, then tap Import. ' : ''}Copy your whole row from the Excel roster (one cell per day) and paste it here. <code>/</code> is a day off, <code>U</code> is Urlaub, empty cells stay unplanned. Your name and the totals at the end are ignored. Codes: <code>F S Na T Ts LT NL U</code> or your own.</p>
+      <form data-form="paste" class="form">
+        <label>Row <textarea name="row" rows="3" required autocomplete="off" spellcheck="false">${esc(linkRow || '')}</textarea></label>
+        <label>First day (the first <code>/</code> or shift in the row) <input type="date" name="from" value="${linkFrom || `${Number(today.slice(0, 4)) + 1}-01-01`}" required></label>
+        <button class="btn btn-primary">Import</button>
+      </form>
     </section>
 
     ${hoursCard(state, monthIso)}
@@ -123,10 +146,37 @@ export function render(root, ctx) {
     ctx.update((s) => Object.assign(s.roster, roster), `Imported ${found} shifts`);
   });
 
+  if (linkRow) root.querySelector('#paste').scrollIntoView({ block: 'start' });
+
   onForm(root, {
+    paste: (v) => {
+      const { days, unknown } = parseRosterRow(v.row, pasteCodes);
+      if (!days.length) return toast('No shift codes found in that row');
+      const used = [...new Set(days.filter((d) => d && d !== 'off'))];
+      const adding = missingShiftTypes(state, used);
+      const { counts, off, unplanned, until } = applyRosterDays({}, v.from, days);
+      const names = new Map([...state.templates, ...SHIFT_SET, vacation].map((t) => [t.code, t.name]));
+      const summary = Object.entries(counts).map(([c, n]) => `${n}× ${names.get(c) || c}`).join(', ');
+      const msg = [
+        `${days.length} days, ${fmtDate(v.from, longDate)} to ${fmtDate(until, longDate)}:`,
+        `${summary}, ${off} off${unplanned ? `, ${unplanned} not planned yet (left as they are)` : ''}.`,
+        unknown.length ? `Unknown cells skipped: ${unknown.join(', ')}.` : '',
+        adding.length ? `Adds your shift types: ${adding.map((p) => `${p.code} ${p.name}${p.from && byCode.has(p.from) ? ` (replaces ${p.from})` : ''}`).join(', ')}.` : '',
+        setCommute !== null ? `Sets your commute to ${setCommute} min (was ${state.settings.commute}).` : '',
+      ].filter(Boolean).join('\n') + '\n\nDays in this range get the spreadsheet\'s shift. Import?';
+      if (!confirm(msg)) return;
+      ctx.update((s) => {
+        adoptShiftSet(s, adding);
+        if (setCommute !== null) s.settings.commute = setCommute;
+        applyRosterDays(s.roster, v.from, days);
+      }, `Imported ${days.length} days`);
+      if (linkRow) history.replaceState(null, '', `${location.pathname}${location.search}#/roster`);
+      monthIso = firstOfMonth(v.from < today && until >= today ? today : v.from);
+      ctx.render();
+    },
     pattern: (v) => {
       const steps = v.pattern.split(/[\s,]+/).filter(Boolean);
-      const unknown = steps.filter((c) => c !== '-' && !byCode.has(c));
+      const unknown = steps.filter((c) => c !== '-' && c !== '/' && c !== VACATION && !byCode.has(c));
       if (unknown.length) return toast(`Unknown code: ${unknown.join(', ')}`);
       const span = daysBetween(v.from, v.until);
       if (span < 0) return toast('"Until" is before "From"');
@@ -137,7 +187,7 @@ export function render(root, ctx) {
           const iso = addDays(v.from, k);
           if (s.roster[iso] && !v.overwrite) continue;
           const code = steps[k % steps.length];
-          if (code === '-') delete s.roster[iso];
+          if (code === '-' || code === '/') delete s.roster[iso];
           else s.roster[iso] = code;
           changed++;
         }
