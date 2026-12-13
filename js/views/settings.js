@@ -103,7 +103,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.6 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.7 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -288,12 +288,12 @@ function syncCard(ctx) {
     <p class="small">Keep phone, tablet and TV in step through your own GitHub account. No other server involved.</p>
     <ol class="small steps">
       <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Shift%20Rhythm%20sync" target="_blank" rel="noopener">Create a classic token</a> with only the <code>gist</code> scope (fine-grained tokens can't access gists).</li>
-      <li>On your <strong>first</strong> device, paste it below and leave the gist id empty. A secret gist is created.</li>
-      <li>On <strong>other</strong> devices, paste the same token and the gist id shown on the first device.</li>
+      <li>Start on the device that has your data (your phone, after the roster import). Paste the token, pick a passphrase, Connect. A secret gist is created.</li>
+      <li>On each <strong>other</strong> device, do the same: the same token (or a new one from the link above) and the same passphrase. It finds your synced data by itself.</li>
     </ol>
     <form class="form" data-form="sync-connect" autocomplete="off">
       <label>GitHub token <input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="ghp_…"></label>
-      <label>Gist id <span class="muted">(only on your second, third… device)</span> <input name="gistId" spellcheck="false" placeholder="leave empty on the first device"></label>
+      <label>Gist id <span class="muted">(optional: found automatically)</span> <input name="gistId" spellcheck="false" placeholder="leave empty"></label>
       <label>Passphrase <span class="muted">(recommended: encrypts the synced data; use the same one on every device)</span> <input type="password" name="passphrase" autocomplete="new-password" spellcheck="false" placeholder="optional"></label>
       <button class="btn btn-primary">Connect</button>
     </form>

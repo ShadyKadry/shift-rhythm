@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 (2026-12-13)
+
+### Changed
+- **Easier sync on a second device**: paste a token and your passphrase and the app finds your synced data on GitHub by itself. No gist id to copy any more (the field is still there, optional). It asks before replacing this device's data with the synced copy.
+
 ## 1.6.1 (2026-12-13)
 
 ### Changed
