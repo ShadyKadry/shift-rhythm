@@ -53,10 +53,11 @@ export function render(root, ctx) {
           ${num('windDown', 'Wind-down before bed (min)', s.windDown, 'min="0" max="180"')}
         </div>
         <div class="form-row">
-          ${num('caffeineHours', 'No caffeine before bed (hours)', s.caffeineHours, 'min="0" max="12" step="0.5"')}
+          ${num('caffeineHours', 'No caffeine before bed (hours, 0 = off)', s.caffeineHours, 'min="0" max="12" step="0.5"')}
           ${num('recoverySleep', 'Recovery sleep after nights (min)', s.recoverySleep, 'min="0" max="480" step="15"')}
         </div>
         ${num('preNightNap', 'Nap before first night (min)', s.preNightNap, 'min="0" max="180" step="10"')}
+        <label class="check"><input type="checkbox" name="showTips" ${s.showTips !== false ? 'checked' : ''}> Show light and sleep tips on Today</label>
         <button class="btn btn-primary">Save sleep rules</button>
       </form>
     </section>
@@ -104,7 +105,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.8 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.9 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');

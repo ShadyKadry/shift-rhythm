@@ -24,7 +24,7 @@ export function defaultState() {
   return {
     version: SCHEMA_VERSION,
     updatedAt: 0,      // ms timestamp of the last local change (used by sync)
-    settings: { ...DEFAULT_SLEEP, theme: 'auto', calendarFeed: false, calendarFeedSleep: false },
+    settings: { ...DEFAULT_SLEEP, theme: 'auto', calendarFeed: false, calendarFeedSleep: false, showTips: true, leaveDays: 30, leaveCarried: 0, leaveCarriedYear: null },
     templates: DEFAULT_TEMPLATES.map((t) => ({ ...t })),
     roster: {},        // { "2027-01-04": "E" }
     habits: defaultHabits(today),

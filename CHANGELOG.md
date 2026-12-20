@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 (2026-12-20)
+
+- Urlaub balance on Roster: days left this year (allowance + carried over − used − planned U days), with a warning when planned leave is more than you have.
+- Tips and caffeine can be turned off: "Show light and sleep tips" in Settings, and caffeine hours 0 hides the "Last caffeine" time.
+
 ## 1.8.2 (2026-12-13)
 - **Home button** in the top bar: one tap back to [Home](https://shadykadry.github.io/), the page with all your apps.
 
