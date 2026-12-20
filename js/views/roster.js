@@ -128,7 +128,7 @@ export function render(root, ctx) {
     <section class="card">
       <h2>Import from a calendar</h2>
       <p class="muted small">If your roster lives in a calendar (Google, Outlook, the work system), export it as an <code>.ics</code> file and load it here. Events are matched to your shift types by start and end time, or by title for all-day entries (Früh / Spät / Nacht, or your codes).</p>
-      <label class="btn">Choose .ics file<input type="file" accept=".ics,text/calendar" data-ics hidden></label>
+      <label class="btn">Choose .ics file<input type="file" data-ics hidden></label>
     </section>
 
     <section class="card">

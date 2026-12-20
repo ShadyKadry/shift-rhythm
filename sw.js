@@ -1,6 +1,6 @@
 // Offline support: network first (always fresh when online), cache as fallback.
 // Bump VERSION whenever any file below changes so phones pick up the update.
-const VERSION = 'v1.10.1';
+const VERSION = 'v1.10.2';
 const CACHE = `shift-rhythm-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',

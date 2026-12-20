@@ -98,7 +98,7 @@ export function render(root, ctx) {
       <p class="muted small">Everything stays in this browser unless you turn on sync. ${s.lastBackupAt ? `Last backup: ${esc(new Date(s.lastBackupAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}.` : 'No backup yet.'}</p>
       <div class="buttons">
         <button class="btn btn-primary" data-action="export">Export backup (.json)</button>
-        <label class="btn">Import backup<input type="file" accept="application/json,.json" data-import hidden></label>
+        <label class="btn">Import backup<input type="file" data-import hidden></label>
         <button class="btn" data-action="ics">Export to calendar (.ics, 60 days)</button>
       </div>
       <p class="muted small">The calendar file adds your shifts and sleep blocks, with a wind-down reminder, to Google or Samsung Calendar. Re-import after roster changes.</p>
