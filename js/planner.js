@@ -67,7 +67,7 @@ export function buildPlan({ roster = {}, templates = DEFAULT_TEMPLATES, sleep = 
     sleeps.push(block);
     const { start, end, type } = block;
     if (type === 'main' || type === 'day') {
-      events.push({ at: start - cfg.caffeineHours * 60, kind: 'caffeine', label: 'Last caffeine' });
+      if (cfg.caffeineHours > 0) events.push({ at: start - cfg.caffeineHours * 60, kind: 'caffeine', label: 'Last caffeine' });
       events.push({ at: start - cfg.windDown, kind: 'winddown', label: 'Start winding down' });
     }
     const bedLabel = { main: 'Lights out', day: 'Day sleep', recovery: 'Recovery sleep', nap: 'Pre-shift nap' }[type];

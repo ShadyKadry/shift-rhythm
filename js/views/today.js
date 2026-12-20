@@ -104,7 +104,7 @@ export function render(root, ctx) {
       <section class="card">
         <h2>Next 24 hours</h2>
         <ul class="events">${eventsHtml}</ul>
-        ${day.tips.length ? `<ul class="tips">${day.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+        ${day.tips.length && state.settings.showTips !== false ? `<ul class="tips">${day.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       </section>
 
       <section class="card">

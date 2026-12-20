@@ -5,6 +5,7 @@ import { esc, onAction, onForm, toast } from '../ui.js';
 import { timeline } from '../components.js';
 import { parseICS, matchShifts } from '../ics-import.js';
 import { monthHours } from '../hours.js';
+import { leaveBalance } from '../leave.js';
 import { VACATION, SHIFT_SET, parseRosterRow, applyRosterDays, missingShiftTypes, adoptShiftSet } from '../roster-paste.js';
 
 const longDate = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
@@ -19,6 +20,26 @@ function shiftMonth(iso, n) {
   const [y, m] = iso.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + n, 1));
   return d.toISOString().slice(0, 10);
+}
+
+function leaveCard(state, today) {
+  const b = leaveBalance(state.roster, state.settings, today);
+  const carried = state.settings.leaveCarriedYear === b.year ? state.settings.leaveCarried || 0 : 0;
+  return `<section class="card${b.over ? ' card-warn' : ''}" id="leave">
+      <h2>Urlaub ${b.year}</h2>
+      <p><strong>${b.left}</strong> day${Math.abs(b.left) === 1 ? '' : 's'} left of ${b.allowance} · ${b.used} used · ${b.planned} planned</p>
+      ${b.over ? `<p class="small">⚠️ Your planned Urlaub is ${-b.left} day${b.left === -1 ? '' : 's'} more than your allowance.</p>` : ''}
+      <details><summary>Change allowance</summary>
+        <form class="form" data-form="leave">
+          <div class="form-row">
+            <label>Urlaub days per year <input type="number" name="leaveDays" min="0" max="60" value="${state.settings.leaveDays ?? 30}" required></label>
+            <label>Carried over into ${b.year} <input type="number" name="leaveCarried" min="0" max="60" value="${carried}" required></label>
+          </div>
+          <button class="btn btn-primary">Save</button>
+        </form>
+      </details>
+      <p class="muted small">Counts the U days on your roster this year. Paint them with the Urlaub brush or paste them.</p>
+    </section>`;
 }
 
 export function render(root, ctx) {
@@ -75,6 +96,8 @@ export function render(root, ctx) {
       </div>
       <div class="row-end"><button class="btn btn-small btn-ghost" data-action="clear-month">Clear this month</button></div>
     </section>
+
+    ${leaveCard(state, today)}
 
     <section class="card${linkRow ? ' card-accent' : ''}" id="paste">
       <h2>Paste from the roster spreadsheet</h2>
@@ -149,6 +172,11 @@ export function render(root, ctx) {
   if (linkRow) root.querySelector('#paste').scrollIntoView({ block: 'start' });
 
   onForm(root, {
+    leave: (v) => ctx.update((st) => {
+      st.settings.leaveDays = v.leaveDays ?? 30;
+      st.settings.leaveCarried = v.leaveCarried ?? 0;
+      st.settings.leaveCarriedYear = today.slice(0, 4);
+    }, 'Saved'),
     paste: (v) => {
       const { days, unknown } = parseRosterRow(v.row, pasteCodes);
       if (!days.length) return toast('No shift codes found in that row');
