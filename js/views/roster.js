@@ -1,10 +1,10 @@
 // Roster: paint shifts onto a month calendar, or fill a repeating pattern.
 
 import { addDays, daysBetween, fmtDate, weekdayMon0 } from '../dates.js';
-import { esc, onAction, onForm, toast } from '../ui.js';
+import { download, esc, onAction, onForm, toast } from '../ui.js';
 import { timeline } from '../components.js';
 import { parseICS, matchShifts } from '../ics-import.js';
-import { monthHours } from '../hours.js';
+import { monthHours, overtime, ledgerCsv } from '../hours.js';
 import { leaveBalance } from '../leave.js';
 import { VACATION, SHIFT_SET, parseRosterRow, applyRosterDays, missingShiftTypes, adoptShiftSet } from '../roster-paste.js';
 
@@ -109,7 +109,7 @@ export function render(root, ctx) {
       </form>
     </section>
 
-    ${hoursCard(state, monthIso)}
+    ${hoursCard(state, monthIso, today)}
 
     <section class="card">
       <h2>Fill a repeating pattern</h2>
@@ -143,6 +143,11 @@ export function render(root, ctx) {
       if (brush === 'off') delete s.roster[el.dataset.date];
       else s.roster[el.dataset.date] = brush;
     }),
+    'hours-csv': () => {
+      const [y, m] = monthIso.split('-').map(Number);
+      download(`shift-hours-${monthIso.slice(0, 7)}.csv`, ledgerCsv(state.roster, state.templates, state.worked || {}, y, m), 'text/csv');
+    },
+    unlog: (el) => ctx.update((s) => { delete s.worked?.[el.dataset.date]; }, 'Removed'),
     'copy-hours': async () => {
       const text = root.querySelector('[data-hours-text]').textContent;
       try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Couldn’t copy'); }
@@ -172,6 +177,14 @@ export function render(root, ctx) {
   if (linkRow) root.querySelector('#paste').scrollIntoView({ block: 'start' });
 
   onForm(root, {
+    worked: (v) => {
+      if (!v.start || !v.end) return toast('Fill in start and end');
+      ctx.update((s) => {
+        s.worked ||= {};
+        s.worked[v.date] = { start: v.start, end: v.end, ...(v.calledIn ? { calledIn: true } : {}), ...(v.where?.trim() ? { where: v.where.trim() } : {}) };
+      }, `Saved ${v.start}–${v.end}`);
+    },
+    contract: (v) => ctx.update((s) => { s.settings.weeklyHours = Number(v.weeklyHours) || 0; }, 'Saved'),
     leave: (v) => ctx.update((st) => {
       st.settings.leaveDays = v.leaveDays ?? 30;
       st.settings.leaveCarried = v.leaveCarried ?? 0;
@@ -225,22 +238,60 @@ export function render(root, ctx) {
   });
 }
 
-function hoursCard(state, monthIso) {
+const signed = (min) => `${min < 0 ? '−' : '+'}${hrs(Math.abs(min))}`;
+
+function ledgerForm(state, monthIso, today) {
   const [y, m] = monthIso.split('-').map(Number);
-  const h = monthHours(state.roster, state.templates, y, m);
+  const worked = state.worked || {};
+  const inMonth = Object.entries(worked).filter(([d]) => d.startsWith(monthIso.slice(0, 8))).sort(([a], [b]) => a.localeCompare(b));
+  const day = today.startsWith(monthIso.slice(0, 8)) ? today : addDays(firstOfNext(monthIso), -1);
+  const t = state.templates.find((x) => x.code === state.roster[day]);
+  const ot = overtime(state.roster, state.templates, worked, state.settings.weeklyHours, y, m);
+  return `
+    ${ot.balance !== null ? `<p><strong>Overtime:</strong> ${signed(ot.month)} h this month · balance ${signed(ot.balance)} h since ${esc(fmtDate(`${ot.since}-01`, { month: 'short', year: 'numeric' }))}</p>` : ''}
+    <details><summary>Log what you really worked${inMonth.length ? ` (${inMonth.length} logged)` : ''}</summary>
+      <form class="form" data-form="worked">
+        <div class="form-row">
+          <label>Day <input type="date" name="date" value="${day}" required></label>
+          <label>Start <input type="time" name="start" value="${esc(worked[day]?.start || t?.start || '09:00')}" required></label>
+          <label>End <input type="time" name="end" value="${esc(worked[day]?.end || t?.end || '17:00')}" required></label>
+        </div>
+        <div class="form-row">
+          <label class="check"><input type="checkbox" name="calledIn" ${worked[day]?.calledIn ? 'checked' : ''}> Called in (Springer)</label>
+          <label>Sent where <input name="where" value="${esc(worked[day]?.where || '')}" autocomplete="off" placeholder="optional"></label>
+        </div>
+        <button class="btn btn-primary">Save actual times</button>
+      </form>
+      ${inMonth.length ? `<ul class="list compact">${inMonth.map(([d, e]) => `<li class="row"><span>${esc(fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(state.roster[d] || 'extra')} · ${esc(e.start)}–${esc(e.end)}${e.calledIn ? ' · called in' : ''}${e.where ? ` · ${esc(e.where)}` : ''}</span>
+        <button class="btn btn-small btn-ghost" data-action="unlog" data-date="${d}" aria-label="Remove logged times for ${d}">✕</button></li>`).join('')}</ul>` : ''}
+      <form class="form" data-form="contract">
+        <div class="inline-form"><label>Contract hours per week (0 = no overtime) <input type="number" name="weeklyHours" min="0" max="60" step="0.5" value="${state.settings.weeklyHours || 0}" required></label>
+        <button class="btn btn-small">Save</button></div>
+      </form>
+    </details>`;
+}
+
+const firstOfNext = (monthIso) => {
+  const [y, m] = monthIso.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+};
+
+function hoursCard(state, monthIso, today) {
+  const [y, m] = monthIso.split('-').map(Number);
+  const h = monthHours(state.roster, state.templates, y, m, state.worked || {});
   const title = fmtDate(monthIso, { month: 'long', year: 'numeric' });
   if (!h.shifts) {
-    return `<section class="card"><h2>Hours in ${esc(title)}</h2><p class="muted small">No shifts this month yet.</p></section>`;
+    return `<section class="card" id="hours"><h2>Hours in ${esc(title)}</h2><p class="muted small">No shifts this month yet.</p>${ledgerForm(state, monthIso, today)}</section>`;
   }
   const names = new Map(state.templates.map((t) => [t.code, t.name]));
-  const counts = Object.entries(h.byCode).map(([c, n]) => `${n}× ${names.get(c) || c}`).join(', ');
+  const counts = Object.entries(h.byCode).map(([c, n]) => `${n}× ${c === 'extra' ? 'extra (called in)' : names.get(c) || c}`).join(', ');
   const text = [
-    `${title}: ${h.shifts} shifts, ${hrs(h.total)} h scheduled`,
+    `${title}: ${h.shifts} shifts, ${hrs(h.total)} h${h.logged ? ` (${h.logged} with actual times)` : ' scheduled'}`,
     `Night (20–06): ${hrs(h.night)} h`,
     `Sunday: ${hrs(h.sunday)} h`,
     `Public holiday: ${hrs(h.holiday)} h${h.holidaysWorked.length ? ` (${h.holidaysWorked.map((x) => `${fmtDate(x.date, { day: 'numeric', month: 'short' })} ${x.name}`).join('; ')})` : ''}`,
   ].join('\n');
-  return `<section class="card">
+  return `<section class="card" id="hours">
     <h2>Hours in ${esc(title)}</h2>
     <div class="stats">
       <div><span class="stat">${hrs(h.total)}</span><span class="muted small">hours · ${h.shifts} shifts</span></div>
@@ -250,7 +301,8 @@ function hoursCard(state, monthIso) {
     </div>
     <p class="muted small">${esc(counts)}${h.holidaysWorked.length ? ` · holidays: ${esc(h.holidaysWorked.map((x) => x.name).join(', '))}` : ''}</p>
     <pre class="sr-only" data-hours-text>${esc(text)}</pre>
-    <div class="row"><p class="muted small">Scheduled hours from the roster, before breaks and overtime. Compare with your payslip; the exact surcharge rules depend on your contract.</p>
-      <button class="btn btn-small" data-action="copy-hours">Copy summary</button></div>
+    <div class="row"><p class="muted small">From the roster, with your actual times where you logged them, before breaks. Compare with your payslip; the exact surcharge rules depend on your contract.</p>
+      <span class="buttons"><button class="btn btn-small" data-action="copy-hours">Copy summary</button><button class="btn btn-small" data-action="hours-csv">CSV</button></span></div>
+    ${ledgerForm(state, monthIso, today)}
   </section>`;
 }
