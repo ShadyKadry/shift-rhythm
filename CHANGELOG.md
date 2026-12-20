@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.2 (2026-12-20)
+- Import backup and Choose .ics file: the file picker no longer greys out files on Android phones, which often save them without a file type. Files the app can't read are still rejected with a message.
+
 ## 1.10.1 (2026-12-20)
 
 - Phone fixes: the sleep check-in stars no longer make Today scroll sideways; the delete button stays on its row in the work ledger.
