@@ -262,7 +262,7 @@ function ledgerForm(state, monthIso, today) {
         </div>
         <button class="btn btn-primary">Save actual times</button>
       </form>
-      ${inMonth.length ? `<ul class="list compact">${inMonth.map(([d, e]) => `<li class="row"><span>${esc(fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(state.roster[d] || 'extra')} · ${esc(e.start)}–${esc(e.end)}${e.calledIn ? ' · called in' : ''}${e.where ? ` · ${esc(e.where)}` : ''}</span>
+      ${inMonth.length ? `<ul class="list compact">${inMonth.map(([d, e]) => `<li class="row ledger-row"><span>${esc(fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(state.roster[d] || 'extra')} · ${esc(e.start)}–${esc(e.end)}${e.calledIn ? ' · called in' : ''}${e.where ? ` · ${esc(e.where)}` : ''}</span>
         <button class="btn btn-small btn-ghost" data-action="unlog" data-date="${d}" aria-label="Remove logged times for ${d}">✕</button></li>`).join('')}</ul>` : ''}
       <form class="form" data-form="contract">
         <div class="inline-form"><label>Contract hours per week (0 = no overtime) <input type="number" name="weeklyHours" min="0" max="60" step="0.5" value="${state.settings.weeklyHours || 0}" required></label>

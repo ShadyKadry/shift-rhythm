@@ -28,6 +28,16 @@ export function demoState(today) {
     s.checkins[iso] = { quality: bad ? 2 + (k % 2) : 4 + (k % 2), hours: bad ? 6.25 : 7.5, fellAsleep: bad ? 45 : 10, snoozed: bad };
   }
   delete s.checkins[today]; // leave today open so the "How did you sleep?" card shows
+  // Work ledger: one early shift that ran long, one late that finished early, a call-in on a day off.
+  const past = (code) => Array.from({ length: 14 }, (_, k) => addDays(today, -k - 1)).find((d) => s.roster[d] === code);
+  const free = Array.from({ length: 14 }, (_, k) => addDays(today, -k - 1)).find((d) => !s.roster[d]);
+  s.settings.weeklyHours = 40;
+  if (past('E')) s.worked[past('E')] = { start: '06:00', end: '16:15' };
+  if (past('L')) s.worked[past('L')] = { start: '14:00', end: '21:30' };
+  if (free) s.worked[free] = { start: '09:00', end: '15:00', calledIn: true, where: 'Second site' };
+  // Urlaub: one taken a few weeks ago, two planned, so the leave card has something to count.
+  for (let k = -27; k < -14; k++) if (!s.roster[addDays(today, k)]) { s.roster[addDays(today, k)] = 'U'; break; }
+  for (let k = 15, n = 0; k < 42 && n < 2; k++) if (!s.roster[addDays(today, k)]) { s.roster[addDays(today, k)] = 'U'; n++; }
   s.repertoire = [
     { id: uid(), title: 'Wonderwall', artist: 'Oasis', bpm: 87, status: 'polished', notes: '' },
     { id: uid(), title: 'Hotel California', artist: 'Eagles', bpm: 75, status: 'playable', notes: '' },
