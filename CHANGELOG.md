@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.1 (2026-12-20)
+
+- Phone fixes: the sleep check-in stars no longer make Today scroll sideways; the delete button stays on its row in the work ledger.
+- Demo (`?demo`) shows logged hours, a call-in, overtime and Urlaub.
+- README covers the work ledger and Urlaub balance.
+
 ## 1.10.0 (2026-12-20)
 
 - Work ledger on Roster → Hours: log what you really worked (start, end, called in on a Springer day, where you were sent). Hours and night, Sunday and holiday surcharge hours use the actual times. Set your contract hours per week to see overtime this month and a running balance. Export the month as CSV.
