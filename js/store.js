@@ -24,7 +24,7 @@ export function defaultState() {
   return {
     version: SCHEMA_VERSION,
     updatedAt: 0,      // ms timestamp of the last local change (used by sync)
-    settings: { ...DEFAULT_SLEEP, theme: 'auto', calendarFeed: false, calendarFeedSleep: false, showTips: true, leaveDays: 30, leaveCarried: 0, leaveCarriedYear: null },
+    settings: { ...DEFAULT_SLEEP, theme: 'auto', calendarFeed: false, calendarFeedSleep: false, showTips: true, leaveDays: 30, leaveCarried: 0, leaveCarriedYear: null, weeklyHours: 0 },
     templates: DEFAULT_TEMPLATES.map((t) => ({ ...t })),
     roster: {},        // { "2027-01-04": "E" }
     habits: defaultHabits(today),
@@ -34,6 +34,7 @@ export function defaultState() {
     reviews: [],       // { id, date, wins, slipped, focus, reachOut, energy }
     checkins: {},      // { "2027-01-04": { quality 1-5, hours, fellAsleep (min), snoozed } }
     repertoire: [],    // { id, title, artist, status: learning|playable|polished, bpm, notes }
+    worked: {},        // { "2027-01-08": { start, end, calledIn, where } } actual times
   };
 }
 

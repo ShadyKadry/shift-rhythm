@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0 (2026-12-20)
+
+- Work ledger on Roster → Hours: log what you really worked (start, end, called in on a Springer day, where you were sent). Hours and night, Sunday and holiday surcharge hours use the actual times. Set your contract hours per week to see overtime this month and a running balance. Export the month as CSV.
+
 ## 1.9.0 (2026-12-20)
 
 - Urlaub balance on Roster: days left this year (allowance + carried over − used − planned U days), with a warning when planned leave is more than you have.
