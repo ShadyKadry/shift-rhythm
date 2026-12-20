@@ -1,7 +1,7 @@
 // Habits: minimum targets per shift type, streaks, history.
 
 import { addDays, daysBetween, fmtDate } from '../dates.js';
-import { statusOn, streak, completion, OFF } from '../habits.js';
+import { statusOn, streak, completion, OFF, HABIT_PRESETS, presetTargets, missingPresets } from '../habits.js';
 import { uid } from '../store.js';
 import { esc, onAction, onForm, toast } from '../ui.js';
 import { summarize } from '../checkins.js';
@@ -81,6 +81,11 @@ export function render(root, ctx) {
     <p class="muted">Small minimums that change with the shift. Night shift: 5 pages on a break. Day off: 25. Rest days don't break a streak.</p>
     ${stretchPlayer.html()}
     ${cards || '<p class="muted">No habits yet.</p>'}
+    ${missingPresets(state.habits).length ? `<section class="card">
+      <h2>Suggested</h2>
+      <ul class="list">${missingPresets(state.habits).map((p) => `<li class="row"><span><strong>${esc(p.name)}</strong> <span class="muted small">${p.work} ${esc(p.unit)} on shift days, ${p.off} on days off. ${esc(p.why)}</span></span>
+        <button class="btn btn-small" data-action="preset" data-id="${p.id}">Add</button></li>`).join('')}</ul>
+    </section>` : ''}
     <section class="card">
       <h2>Add a habit</h2>
       <form class="form" data-form="add">
@@ -130,6 +135,11 @@ export function render(root, ctx) {
       Object.assign(tpl || s.settings, patch);
       s.settings.adviceApplied = { ...s.settings.adviceApplied, [el.dataset.id]: Date.now() };
     }, 'Sleep rules updated. Tonight’s plan uses them.'),
+    preset: (el) => {
+      const p = HABIT_PRESETS.find((x) => x.id === el.dataset.id);
+      if (!p) return;
+      ctx.update((s) => { s.habits.push({ id: uid(), name: p.name, unit: p.unit, createdAt: today, targets: presetTargets(p, s.templates) }); }, `${p.name} added. It counts on Home’s goals too.`);
+    },
     delete: (el) => {
       if (!confirm('Delete this habit and its history?')) return;
       ctx.update((s) => {

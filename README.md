@@ -14,7 +14,7 @@ Most apps assume your days look the same. On early / late / night / 12-hour week
 |--------|--------------|
 | **Today** | Next 24 hours (alarm, leave for work, last caffeine, wind-down, lights out), warnings on quick turnarounds, a morning "how did you sleep?" check-in, today's habit targets, who you're overdue to see, a 7-day sleep/shift timeline. |
 | **Roster** | Paint shifts onto a month calendar, paste a whole row from the work roster spreadsheet (`F S Na T Ts LT NL`, `/` off, `U` Urlaub), fill a repeating pattern like `E E L L N N - - - -`, or import an `.ics` calendar file. Monthly hours split into night (20–06), Sunday and Berlin public-holiday hours, to check your payslip. A **work ledger**: log what you really worked (late finishes, Springer call-ins and where you were sent), set your contract hours to see overtime for the month and a running balance, and export the month as CSV. An **Urlaub balance**: days left this year from your allowance, carried-over days and the `U` days on the roster. |
-| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes and a copy-ready question for any chatbot, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, and a song repertoire. |
+| **Habits** | Minimum targets per shift type (5 pages on a night, 25 on a day off). Rest days don't break streaks. Sleep stats by shift type with suggested rule changes and a copy-ready question for any chatbot, guided 5/10/15-minute stretching routines (one fits a shift break at the desk), a metronome that logs guitar practice, a song repertoire, and one-tap **suggested habits** (Spanish with Duolingo, Guitar) with targets per shift type. |
 | **People** | How often you want to see each person, who's overdue, free 3h+ windows in the next two weeks, and a ready-to-paste "here's when I'm free" message for WhatsApp. |
 | **Goals** | 12-month goals, this quarter's focus, and a 15-minute weekly review with an automatic summary of the week. |
 | **TV** | A big glanceable view for a tablet or Fire TV (`#/tv`), or a read-only synced TV link. |
@@ -94,6 +94,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Ease bedtime earlier before early shifts (v1.1)
 - [x] Urlaub balance, off switches for tips and caffeine (v1.9)
 - [x] Work ledger: actual hours, call-ins, overtime, CSV (v1.10)
+- [x] Suggested habits: Spanish and Guitar in one tap (v1.11)
 - [ ] Wind-down notifications (the calendar export's reminders cover this for now)
 - [x] Suggest sleep-rule changes from check-in data (v1.2)
 - [x] Shareable free-times message, guided stretching, monthly hours summary (v1.3)

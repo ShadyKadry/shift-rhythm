@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.0 (2026-12-20)
+- **Suggested habits** on Habits: Spanish (Duolingo) and Guitar in one tap, with targets per shift type (nights and 12-hour shifts are rest days for guitar).
+
 ## 1.10.2 (2026-12-20)
 - Import backup and Choose .ics file: the file picker no longer greys out files on Android phones, which often save them without a file type. Files the app can't read are still rejected with a message.
 
