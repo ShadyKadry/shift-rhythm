@@ -105,7 +105,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.10 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.11 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');

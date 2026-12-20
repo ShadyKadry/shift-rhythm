@@ -33,3 +33,14 @@ test('completion ignores days before the habit existed', () => {
   const c = completion(habit, log, roster, '2027-01-05', 30);
   assert.deepEqual([c.done, c.required], [1, 4]);
 });
+
+test('habit presets: targets by shift type, only the missing ones', async () => {
+  const { HABIT_PRESETS, presetTargets, missingPresets } = await import('../js/habits.js');
+  const templates = [{ code: 'F', start: '06:00', end: '14:00' }, { code: 'Na', start: '22:00', end: '06:00' }, { code: 'LT', start: '06:00', end: '18:00' }, { code: 'U' }];
+  const guitar = HABIT_PRESETS.find((p) => p.id === 'guitar');
+  assert.deepEqual(presetTargets(guitar, templates), { F: 15, Na: 0, LT: 0, U: 30, off: 30 });
+  const spanish = HABIT_PRESETS.find((p) => p.id === 'spanish');
+  assert.equal(presetTargets(spanish, templates).Na, 5);
+  assert.deepEqual(missingPresets([{ name: 'Guitar' }]).map((p) => p.id), ['spanish']);
+  assert.deepEqual(missingPresets([{ name: 'spanish speaking' }, { name: 'guitar' }]), []);
+});

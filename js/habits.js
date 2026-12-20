@@ -54,3 +54,31 @@ export function completion(habit, log, roster, endIso, days) {
   }
   return { done, required, rate: required ? done / required : null };
 }
+
+/**
+ * One-tap habits. Targets per shift: `work` on normal shifts, `hard` on nights
+ * and 12-hour shifts (0 = rest day there), `off` on days off.
+ */
+export const HABIT_PRESETS = [
+  { id: 'spanish', name: 'Spanish (Duolingo)', unit: 'min', work: 5, hard: 5, off: 15, why: 'One lesson on work days, a bit more on days off.' },
+  { id: 'guitar', name: 'Guitar', unit: 'min', work: 15, hard: 0, off: 30, why: 'Practice on normal shift days and days off; nights and long shifts are rest days.' },
+];
+
+const minsOf = (hm) => (hm ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) : null);
+
+/** A habit's targets for your shift templates: nights and shifts of 11h+ get `hard`. */
+export function presetTargets(preset, templates) {
+  const targets = {};
+  for (const t of templates) {
+    const s = minsOf(t.start);
+    const e = minsOf(t.end);
+    if (s == null || e == null) { targets[t.code] = preset.off; continue; }
+    const length = (e - s + 1440) % 1440;
+    targets[t.code] = e < s || length >= 11 * 60 ? preset.hard : preset.work;
+  }
+  targets[OFF] = preset.off;
+  return targets;
+}
+
+/** Presets you don't have yet (matched by the first word of the name). */
+export const missingPresets = (habits) => HABIT_PRESETS.filter((p) => !habits.some((h) => h.name.toLowerCase().includes(p.name.split(' ')[0].toLowerCase())));
