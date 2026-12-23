@@ -179,7 +179,10 @@ const ctx = {
         } catch (err) {
           throw new Error(syncMessage(err).replace(' under Settings → Sync', ' in the form'));
         }
-        sync.saveConfig({ token, gistId, passphrase });
+        // Keep a copy of what this device had; joinedAt tells the other apps to
+        // take their synced copy too (see joinTracker in their sync.js).
+        localStorage.setItem('shift-rhythm:before-join', JSON.stringify(state));
+        sync.saveConfig({ token, gistId, passphrase, joinedAt: Date.now() });
         replaceState(remote);
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
