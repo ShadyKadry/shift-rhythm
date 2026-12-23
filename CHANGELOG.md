@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.1 (2026-12-23)
+- Joining sync on another device now also makes Home, Workout Log, Reading Log and Exam Study take their synced copy the first time, and keeps a copy of what the device had.
+
 ## 1.11.0 (2026-12-20)
 - **Suggested habits** on Habits: Spanish (Duolingo) and Guitar in one tap, with targets per shift type (nights and 12-hour shifts are rest days for guitar).
 
