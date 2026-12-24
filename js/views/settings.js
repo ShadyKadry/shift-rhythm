@@ -198,6 +198,23 @@ export function render(root, ctx) {
       download(`shift-rhythm-backup-${today}.json`, exportJSON(state));
     },
     'sync-now': () => ctx.sync.now(),
+    // The passphrase is only put on the page while it's shown.
+    'pass-show': (el) => {
+      const box = root.querySelector('[data-pass-shown]');
+      const show = box.hidden;
+      box.firstElementChild.textContent = show ? ctx.sync.config()?.passphrase ?? '' : '';
+      box.hidden = !show;
+      el.textContent = show ? 'Hide my passphrase' : 'Show my passphrase';
+      el.setAttribute('aria-expanded', String(show));
+    },
+    'pass-copy': async () => {
+      try {
+        await navigator.clipboard.writeText(ctx.sync.config()?.passphrase ?? '');
+        toast('Passphrase copied. Paste it into your password manager.');
+      } catch {
+        toast('Couldn’t copy. Use Show instead.');
+      }
+    },
     'pass-remove': async () => {
       if (!confirm('Remove the passphrase? The synced data will be stored unencrypted again, and other devices need the passphrase removed too.')) return;
       try {
@@ -355,6 +372,12 @@ function passphraseSection(cfg, st) {
     </form>`;
   if (cfg.passphrase) {
     return `<h3>Passphrase <span class="pill pill-ok">encrypted</span></h3>
+      <p class="small">Keep a copy in your password manager. If you lose this phone and the passphrase, your backups can't be opened.</p>
+      <div class="buttons">
+        <button class="btn btn-small" data-action="pass-show" aria-expanded="false">Show my passphrase</button>
+        <button class="btn btn-small" data-action="pass-copy">Copy it</button>
+      </div>
+      <p data-pass-shown hidden><code style="font-size:1.1rem;overflow-wrap:anywhere;white-space:pre-wrap;user-select:all"></code></p>
       <details><summary class="small">Change or remove the passphrase</summary>
         ${form('New passphrase', 'Change passphrase')}
         <p class="muted small">After a change, enter the new one on your other devices (they'll ask) and re-copy the TV link.</p>
