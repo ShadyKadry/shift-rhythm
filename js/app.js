@@ -7,6 +7,7 @@ import { buildICS } from './ics.js';
 import { toast } from './ui.js';
 import { demoState } from './demo.js';
 import * as sync from './sync.js';
+import { reportSync } from './sync-alert.js';
 import * as today from './views/today.js';
 import * as roster from './views/roster.js';
 import * as habits from './views/habits.js';
@@ -106,14 +107,18 @@ async function syncNow({ quiet = false } = {}) {
       if (sync.feedNeedsUpdate(extra, feed)) await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase, extra);
     }
     syncStatus.lastOk = Date.now();
+    reportSync(sync.GIST_FILE, null);
     syncStatus.error = null;
+    syncStatus.badToken = false;
     syncStatus.locked = false;
   } catch (err) {
     // Nothing is uploaded after a failed read, so a device with the wrong (or
     // no) passphrase can never overwrite the encrypted copy.
     syncStatus.error = syncMessage(err);
+    syncStatus.badToken = err.status === 401;
     syncStatus.locked = ['locked', 'wrong-passphrase'].includes(err.code);
     if (!quiet || syncStatus.locked) toast(`Sync failed: ${syncStatus.error}`);
+    reportSync(sync.GIST_FILE, err);
     console.warn('Sync failed', err);
   } finally {
     syncStatus.busy = false;
@@ -219,6 +224,20 @@ const ctx = {
       syncStatus.error = null;
       await syncNow({ quiet: reencrypt });
       if (reencrypt) syncStatus.lastOk = Date.now();
+    },
+    /**
+     * Replaces an expired token and keeps everything else, so whatever this
+     * device changed meanwhile still gets uploaded (unlike disconnecting and
+     * joining again, where the synced copy wins).
+     */
+    async setToken(token) {
+      const config = sync.loadConfig();
+      if (!config) return;
+      await sync.checkToken(token.trim(), config.gistId);
+      sync.saveConfig({ ...sync.loadConfig(), token: token.trim() });
+      syncStatus.badToken = false;
+      await syncNow({ quiet: true });
+      if (syncStatus.error) throw new Error(syncStatus.error);
     },
     disconnect() {
       sync.saveConfig(null);

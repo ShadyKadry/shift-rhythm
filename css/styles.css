@@ -329,3 +329,7 @@ body[data-route='tv'] main { max-width: none; padding: 3vw 4vw; }
 .home-link { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted);
   border: 1px solid var(--border); background: var(--surface-2); }
 .home-link:hover, .home-link:focus-visible { color: var(--text); border-color: var(--accent); }
+
+/* Sync has stopped working (js/sync-alert.js) */
+.sync-alert { max-width: 828px; margin: 0.75rem auto 0; padding: 0.7rem 1rem; border: 1px solid var(--warn); border-radius: 12px; background: var(--surface); font-size: 0.9rem; }
+@media (max-width: 860px) { .sync-alert { margin-inline: 1rem; } }
