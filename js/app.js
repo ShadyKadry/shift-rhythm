@@ -8,6 +8,7 @@ import { toast } from './ui.js';
 import { demoState } from './demo.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
+import { safeSave } from './safe-save.js';
 import { baseStore, mergeStates, syncPlan } from './merge.js';
 import * as today from './views/today.js';
 import * as roster from './views/roster.js';
@@ -36,7 +37,7 @@ if (READ_ONLY_GIST) {
 }
 const EPHEMERAL = DEMO || Boolean(READ_ONLY_GIST);
 const state = DEMO ? demoState(localTodayISO()) : READ_ONLY_GIST ? defaultState() : load();
-const persist = (s) => { if (!EPHEMERAL) save(s); };
+const persist = (s) => { if (!EPHEMERAL) safeSave(() => save(s)); };
 if (DEMO) document.body.classList.add('demo');
 if (READ_ONLY_GIST) document.body.classList.add('readonly');
 const main = document.getElementById('app');
@@ -83,6 +84,7 @@ async function syncNow({ quiet = false } = {}) {
   if (EPHEMERAL || !config || syncStatus.busy) return;
   syncStatus.busy = true;
   try {
+    await syncBase.ready;
     const { data: remote, encrypted, files, owner, feed } = await sync.pullGistInfo(config.gistId, config.token, fetch, config.passphrase);
     if (owner && config.owner !== owner) { config.owner = owner; sync.saveConfig(config); }
     if (config.passphrase && !encrypted) {

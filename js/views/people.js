@@ -95,7 +95,7 @@ export function render(root, ctx) {
         <label class="check"><input type="checkbox" data-share="eveningsOnly"${share.eveningsOnly ? ' checked' : ''}> Evenings only (from 17:00)</label>
       </div>
       <label class="small muted">For <select data-share="to"><option value="">a group / anyone</option>${sortByDue(state.people, today).map((p) => `<option${p.name === share.to ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      <textarea class="share-text" rows="8" readonly data-share-text>${esc(availabilityMessage(availabilityLines(plan, today, 14, { ...share, notBefore: nowAbs() }), share.to))}</textarea>
+      <textarea class="share-text" aria-label="Your free times, ready to send" rows="8" readonly data-share-text>${esc(availabilityMessage(availabilityLines(plan, today, 14, { ...share, notBefore: nowAbs() }), share.to))}</textarea>
       <div class="buttons">
         <button class="btn btn-primary" data-action="share-copy">Copy</button>
         ${navigator.share ? '<button class="btn" data-action="share-send">Share…</button>' : ''}
