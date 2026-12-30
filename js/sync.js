@@ -18,6 +18,7 @@ export const GIST_FILE = 'shift-rhythm.json';
 /** Optional, unencrypted calendar feed in the same gist, for Google Calendar to subscribe to. */
 export const FEED_FILE = 'shift-rhythm.ics';
 const API = 'https://api.github.com';
+const DESCRIPTION = 'Shift Rhythm sync data (secret gist, created by the app)';
 const CONFIG_KEY = 'shift-rhythm:sync';
 
 export function loadConfig(storage = globalThis.localStorage) {
@@ -47,7 +48,7 @@ async function call(fetchImpl, url, init) {
       403: 'GitHub refused the request (rate limit or missing "gist" scope).',
       404: 'Gist not found. Check the id, or that the token belongs to its owner.',
     }[res.status];
-    throw new Error(hint || `GitHub error ${res.status}`);
+    throw Object.assign(new Error(hint || `GitHub error ${res.status}`), { status: res.status });
   }
   return res.json();
 }
@@ -57,7 +58,7 @@ const payload = async (state, passphrase) => JSON.stringify(passphrase ? await e
 
 export async function createGist(token, state, fetchImpl = fetch, passphrase = '') {
   const body = {
-    description: 'Shift Rhythm sync data (secret gist, created by the app)',
+    description: DESCRIPTION,
     public: false,
     files: { [GIST_FILE]: { content: await payload(state, passphrase) } },
   };
@@ -170,6 +171,15 @@ export async function findGist(token, fetchImpl = fetch) {
   const mine = (Array.isArray(list) ? list : []).filter((g) => g.files?.[GIST_FILE]);
   mine.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   return mine[0]?.id ?? null;
+}
+
+/** Throws unless this token may write to the gist (sets its description again, changes no data). */
+export async function checkToken(token, gistId, fetchImpl = fetch) {
+  await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, {
+    method: 'PATCH',
+    headers: { ...headers(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description: DESCRIPTION }),
+  });
 }
 
 export const validGistId =(id) => /^[0-9a-f]{20,40}$/i.test(String(id || '').trim());

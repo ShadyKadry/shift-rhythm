@@ -105,7 +105,7 @@ export function render(root, ctx) {
       <div class="row-end"><button class="btn btn-ghost btn-danger" data-action="reset">Reset everything</button></div>
     </section>
 
-    <p class="muted small center">Shift Rhythm v1.11 · offline-first · MIT</p>`;
+    <p class="muted small center">Shift Rhythm v1.12 · offline-first · MIT</p>`;
 
   // The docs link points at the repo's rules file when hosted on GitHub Pages.
   const docs = root.querySelector('[data-docs]');
@@ -127,6 +127,18 @@ export function render(root, ctx) {
         button.disabled = false;
         button.textContent = 'Try again';
         toast(`Couldn’t encrypt: ${err.message}`);
+      }
+    },
+    'new-token': async (v, form) => {
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        await ctx.sync.setToken(v.token);
+        ctx.render();
+        toast('New token saved. Sync works again.');
+      } catch (err) {
+        button.disabled = false;
+        toast(`Couldn’t use that token: ${err.message}`);
       }
     },
     'pass-unlock': async (v) => {
@@ -226,7 +238,7 @@ export function render(root, ctx) {
       }
     },
     'sync-off': () => {
-      if (!confirm('Stop syncing on this device? Your data stays here and in the gist.')) return;
+      if (!confirm('Stop syncing on this device? Your data stays here and in the gist.\n\nIf you turn it on again later, the synced copy replaces what this device has. For an expired token, use “Replace the GitHub token” instead.')) return;
       ctx.sync.disconnect();
       ctx.render();
       toast('Sync turned off on this device');
@@ -307,6 +319,7 @@ function syncCard(ctx) {
         <button class="btn btn-primary" data-action="sync-now">Sync now</button>
         <button class="btn btn-ghost btn-danger" data-action="sync-off">Turn off on this device</button>
       </div>
+      ${tokenSection(st)}
       ${passphraseSection(cfg, st)}
       <h3>TV link (read-only, no token)</h3>
       <p class="muted small">Open this once in the Fire TV's Silk browser and bookmark it. It shows the TV view with your synced data and refreshes every 5 minutes.${cfg.passphrase ? ' The link contains your passphrase after the <code>#</code> (browsers never send that part to a server); the TV remembers it, so only share it with your own devices.' : ''}</p>
@@ -354,6 +367,17 @@ function calendarFeedSection(state, cfg) {
     <label class="check"><input type="checkbox" data-action="feed-sleep" ${state.settings.calendarFeedSleep ? 'checked' : ''}> Also show sleep times</label>
     <p class="muted small">The feed isn't encrypted (Google has to read it): anyone with this link sees your shift times${state.settings.calendarFeedSleep ? ' and sleep times' : ''}. No names, notes or goals are in it.</p>
     <button class="btn btn-small btn-ghost btn-danger" data-action="feed-off">Turn off calendar feed</button>`;
+}
+
+/** A new GitHub token for the same sync: open by itself when the old one stopped working. */
+function tokenSection(st) {
+  return `<details${st.badToken ? ' open' : ''}><summary class="small">${st.badToken ? '<strong>Enter a new GitHub token</strong>' : 'Replace the GitHub token'}</summary>
+      <p class="small">When a token expires, <a href="https://github.com/settings/tokens/new?scopes=gist&description=Shift%20Rhythm%20sync" target="_blank" rel="noopener">create a new one</a> (only the "gist" box) and paste it here. Nothing on this device is replaced, and all your apps carry on syncing. Don't turn sync off for this.</p>
+      <form class="form" data-form="new-token" autocomplete="off">
+        <label>New token <input type="password" name="token" required autocomplete="off" spellcheck="false"></label>
+        <button class="btn">Save token and sync</button>
+      </form>
+    </details>`;
 }
 
 function passphraseSection(cfg, st) {
