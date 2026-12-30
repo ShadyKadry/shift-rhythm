@@ -58,7 +58,7 @@ Fields added in v1.1 are filled in from defaults by `migrate()`, so v1.0 backups
 - **Tests:** `tests/sync.test.js` runs against a fake of the gist API. The real API was checked only for an unauthenticated read (a 404 for a made-up id, which also confirms CORS). Creating and updating a real gist needs your token, so that path is still untested against real GitHub.
 
 ## Offline
-`sw.js` is network-first with a cache fallback: always fresh online, still works offline. Bump `VERSION` in `sw.js` when adding files.
+`sw.js` answers from the files stored at install, all from one version, so the app opens at once with a weak signal or none. Bump `VERSION` in `sw.js` (and `package.json`) with every change: browsers then download the new version in the background, and `js/updates.js` reloads a page nobody has touched yet or shows a Reload button. While developing, use the browser's "Update on reload" for service workers. `tests/offline.test.js` checks that every file is listed.
 
 ## Deploy
 `.github/workflows/pages.yml` runs the tests, copies only the app files into `_site/`, and publishes to GitHub Pages.

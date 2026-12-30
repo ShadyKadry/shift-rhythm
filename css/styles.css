@@ -352,3 +352,6 @@ body[data-route='tv'] main { max-width: none; padding: 3vw 4vw; }
 }
 .legend .key { display: inline-flex; align-items: center; gap: 0.35rem; }
 .legend .key .dot { margin-left: 0; }
+
+/* A new version is ready (js/updates.js) */
+.update-ready { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-color: var(--accent); }

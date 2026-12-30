@@ -9,6 +9,8 @@ import { demoState } from './demo.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
 import { safeSave } from './safe-save.js';
+import { isBusy, markNav, showView } from './shell.js';
+import { keepUpdated } from './updates.js';
 import { baseStore, mergeStates, syncPlan } from './merge.js';
 import * as today from './views/today.js';
 import * as roster from './views/roster.js';
@@ -37,7 +39,8 @@ if (READ_ONLY_GIST) {
 }
 const EPHEMERAL = DEMO || Boolean(READ_ONLY_GIST);
 const state = DEMO ? demoState(localTodayISO()) : READ_ONLY_GIST ? defaultState() : load();
-const persist = (s) => { if (!EPHEMERAL) safeSave(() => save(s)); };
+/** Returns whether the data is saved. */
+const persist = (s) => EPHEMERAL || safeSave(() => save(s));
 if (DEMO) document.body.classList.add('demo');
 if (READ_ONLY_GIST) document.body.classList.add('readonly');
 const main = document.getElementById('app');
@@ -96,12 +99,12 @@ async function syncNow({ quiet = false } = {}) {
     }
     const action = syncPlan(syncBase.get(), state, remote);
     if (action === 'pull') {
-      replaceState(migrate(remote));
+      const saved = replaceState(migrate(remote));
       if (!quiet) toast('Synced: loaded newer data from your other device');
-      syncBase.set(remote);
+      syncBase.set(remote, saved);
     } else if (action === 'merge') {
-      replaceState(migrate(mergeStates(syncBase.get(), state, remote)));
-      syncBase.set(remote);
+      const saved = replaceState(migrate(mergeStates(syncBase.get(), state, remote)));
+      syncBase.set(remote, saved);
       schedulePush();
       if (!quiet) toast('Synced: combined the changes from both devices');
     } else if (action === 'push') {
@@ -145,9 +148,10 @@ async function syncNow({ quiet = false } = {}) {
 function replaceState(next) {
   for (const key of Object.keys(state)) delete state[key];
   Object.assign(state, next);
-  persist(state);
+  const saved = persist(state);
   applyTheme();
   render();
+  return saved;
 }
 
 // Everything a view needs. Views never touch localStorage directly.
@@ -203,8 +207,7 @@ const ctx = {
         // take their synced copy too (see joinTracker in their sync.js).
         localStorage.setItem('shift-rhythm:before-join', JSON.stringify(state));
         sync.saveConfig({ token, gistId, passphrase, joinedAt: Date.now() });
-        replaceState(remote);
-        syncBase.set(remote);
+        syncBase.set(remote, replaceState(remote));
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
       } else {
@@ -268,28 +271,24 @@ function applyTheme() {
   document.documentElement.dataset.theme = state.settings.theme || 'auto';
 }
 
-function render() {
+function render({ moved = false } = {}) {
   const route = currentRoute();
   document.body.dataset.route = route;
-  for (const link of document.querySelectorAll('.nav a')) {
-    link.toggleAttribute('aria-current', link.getAttribute('href') === `#/${route}`);
-  }
-  // A fresh element per render, so event listeners never pile up.
+  markNav(route);
   const section = document.createElement('section');
   section.className = `view view-${route}`;
   views[route].render(section, ctx);
-  main.replaceChildren(section);
+  showView(main, section, { moved });
 }
 
 window.addEventListener('hashchange', () => {
-  render();
+  render({ moved: true });
   window.scrollTo(0, 0);
 });
 
 // Time-based screens refresh every minute, unless you're typing.
 setInterval(() => {
-  const typing = document.activeElement?.matches('input, textarea, select');
-  if (['today', 'tv'].includes(currentRoute()) && !typing) render();
+  if (['today', 'tv'].includes(currentRoute()) && !isBusy()) render();
 }, 60_000);
 
 // Coming back to the app (e.g. switching from the phone's home screen) re-syncs.
@@ -315,6 +314,4 @@ if (READ_ONLY_GIST) {
   setInterval(refresh, 5 * 60_000);
 }
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered', err));
-}
+keepUpdated();
