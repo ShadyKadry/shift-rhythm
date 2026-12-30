@@ -23,7 +23,7 @@
   :root:not([data-theme='dark']) {
     --bg: #f5f5fa; --surface: #ffffff; --surface-2: #eef0f7; --border: #dcdfea;
     --text: #1b1d2b; --muted: #636780; --accent: #6d4fe0; --accent-ink: #ffffff;
-    --ok: #128a66; --warn: #b7791f; --danger: #c53b4a; --sleep: #6d5ce8; --nap: #a899f5;
+    --ok: #0b6b4e; --warn: #825000; --danger: #b02a3a; --sleep: #6d5ce8; --nap: #a899f5;
     --shadow: 0 1px 3px rgb(20 20 60 / 0.08);
     color-scheme: light;
   }
@@ -31,7 +31,7 @@
 :root[data-theme='light'] {
   --bg: #f5f5fa; --surface: #ffffff; --surface-2: #eef0f7; --border: #dcdfea;
   --text: #1b1d2b; --muted: #636780; --accent: #6d4fe0; --accent-ink: #ffffff;
-  --ok: #128a66; --warn: #b7791f; --danger: #c53b4a; --sleep: #6d5ce8; --nap: #a899f5;
+  --ok: #0b6b4e; --warn: #825000; --danger: #b02a3a; --sleep: #6d5ce8; --nap: #a899f5;
   --shadow: 0 1px 3px rgb(20 20 60 / 0.08);
   color-scheme: light;
 }
@@ -78,7 +78,7 @@ main { max-width: 980px; margin: 0 auto; padding: 1rem; outline: none; }
     padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
     background: var(--surface); border-top: 1px solid var(--border);
   }
-  .nav a { flex-direction: column; gap: 0; font-size: 0.7rem; padding: 0.3rem 0.4rem; }
+  .nav a { flex-direction: column; gap: 0; font-size: 0.72rem; padding: 0.3rem 0.35rem; }
   .nav a span:first-child { font-size: 1.15rem; }
 }
 @media (min-width: 761px) { body { padding-bottom: 2rem; } }
@@ -110,7 +110,7 @@ main { max-width: 980px; margin: 0 auto; padding: 1rem; outline: none; }
 /* Chips and pills */
 .chip {
   display: inline-grid; place-items: center; min-width: 2.1em; height: 1.6em; padding: 0 0.4em;
-  border-radius: 8px; font-weight: 700; font-size: 0.8em; color: #14102a; background: var(--c, var(--surface-2));
+  border-radius: 8px; font-weight: 700; font-size: max(0.75rem, 0.8em); color: #14102a; background: var(--c, var(--surface-2));
 }
 .chip-off { background: var(--surface-2); color: var(--muted); }
 .pill {
@@ -191,7 +191,7 @@ details[open] summary { margin-bottom: 0.5rem; }
 .seg-sleep { background: var(--sleep); }
 .seg-nap { background: var(--nap); opacity: 0.85; }
 .seg-shift { top: 5px; bottom: 5px; border-radius: 4px; }
-.tl-axis { position: relative; height: 1rem; font-size: 0.7rem; color: var(--muted); }
+.tl-axis { position: relative; height: 1.1rem; font-size: 0.75rem; color: var(--muted); }
 .tl-axis span { position: absolute; transform: translateX(-50%); }
 .tl-axis span:first-child { transform: none; }
 .tl-axis span:last-child { transform: translateX(-100%); }
@@ -208,7 +208,7 @@ details[open] summary { margin-bottom: 0.5rem; }
 .brush-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
 .cal-head h2 { margin: 0; }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 560px; margin: 0 auto; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 560px; margin: 0 auto; }
 .cal-head { max-width: 560px; margin-left: auto; margin-right: auto; }
 .cal-dow { text-align: center; font-size: 0.75rem; color: var(--muted); padding-bottom: 0.2rem; }
 .cal-cell {
@@ -333,3 +333,22 @@ body[data-route='tv'] main { max-width: none; padding: 3vw 4vw; }
 /* Sync has stopped working (js/sync-alert.js) */
 .sync-alert { max-width: 828px; margin: 0.75rem auto 0; padding: 0.7rem 1rem; border: 1px solid var(--warn); border-radius: 12px; background: var(--surface); font-size: 0.9rem; }
 @media (max-width: 860px) { .sync-alert { margin-inline: 1rem; } }
+
+/* Fingers need bigger targets than a mouse pointer: 44px on touch screens. */
+@media (pointer: coarse) {
+  button, select, summary, .btn, .btn-small, .icon-btn, .check, .brush, .tag-chip:not(.static),
+  input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), textarea { min-height: 44px; }
+  .check { display: flex; align-items: center; }
+  .icon-btn, .btn-small { min-width: 44px; }
+  summary { padding-block: 0.65rem; }
+}
+/* A square 44px cell would make the week wider than its card on a phone. */
+@media (max-width: 560px) { .cal-cell { aspect-ratio: auto; } }
+/* Phones: two weeks as two rows. The dots stay small, the area you can tap doesn't. */
+@media (max-width: 560px) {
+  .dots { grid-template-columns: repeat(7, 1fr); gap: 16px 0; justify-items: center; margin-block: 0.9rem; }
+  .dots .dot { position: relative; width: 22px; min-height: 0; }
+  .dots .dot::after { content: ""; position: absolute; inset: -8px -10px; }
+}
+.legend .key { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend .key .dot { margin-left: 0; }

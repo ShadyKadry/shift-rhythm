@@ -34,7 +34,7 @@ export function render(root, ctx) {
       <div class="row"><h2>${esc(h.name)}</h2><span class="pill${st ? ' pill-ok' : ''}">${st ? `${st}-day streak` : 'no streak yet'}</span></div>
       <p class="muted small">Last 7 days: ${pct(c7)} · last 30 days: ${pct(c30)}</p>
       <div class="dots" aria-label="Last 14 days">${dots}</div>
-      <p class="legend small"><span class="dot dot-done"></span>met <span class="dot dot-part"></span>some <span class="dot dot-miss"></span>missed <span class="dot dot-rest"></span>rest day · tap a day to fix it</p>
+      <p class="legend small"><span class="key"><span class="dot dot-done"></span>met</span> <span class="key"><span class="dot dot-part"></span>some</span> <span class="key"><span class="dot dot-miss"></span>missed</span> <span class="key"><span class="dot dot-rest"></span>rest day</span> <span>Tap a day to fix it.</span></p>
       <details>
         <summary>Edit targets</summary>
         <form class="form" data-form="edit" data-id="${esc(h.id)}">
