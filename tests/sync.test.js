@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, feedNeedsUpdate, GIST_FILE, FEED_FILE } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, feedNeedsUpdate, GIST_FILE, FEED_FILE, reencryptApps } from '../js/sync.js';
+import { encryptJSON, decryptJSON } from '../js/crypto.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
 function fakeGitHub({ status = 200, truncated = false } = {}) {
@@ -136,4 +137,24 @@ test('feedNeedsUpdate ignores the build time but catches real changes and delete
   assert.equal(feedNeedsUpdate({ [FEED_FILE]: { content: a } }, null), true);
   assert.equal(feedNeedsUpdate({ [FEED_FILE]: null }, a), true);
   assert.equal(feedNeedsUpdate({}, a), false);
+});
+
+test('changing the passphrase re-encrypts every app, or nothing', async () => {
+  const home = { updatedAt: 5, note: 'made up' };
+  const files = {
+    'home.json': { content: JSON.stringify(await encryptJSON(home, 'old pass')) },
+    'workout-log.json': { truncated: true, raw_url: 'https://raw.example/w' },
+    'reading-log.json': { content: JSON.stringify({ updatedAt: 7 }) },
+    'reminders.json': { content: '{"streak":3}' },
+  };
+  const big = JSON.stringify(await encryptJSON({ updatedAt: 6 }, 'old pass'));
+  const fetchImpl = async (url) => ({ ok: true, status: 200, json: async () => ({ files }), text: async () => big });
+  const out = await reencryptApps('tok', 'abc', 'old pass', 'new pass', fetchImpl);
+  assert.deepEqual(Object.keys(out).sort(), ['home.json', 'reading-log.json', 'workout-log.json'], 'reminders.json stays readable');
+  assert.deepEqual(await decryptJSON(JSON.parse(out['home.json'].content), 'new pass'), home);
+  assert.deepEqual(await decryptJSON(JSON.parse(out['workout-log.json'].content), 'new pass'), { updatedAt: 6 });
+  assert.deepEqual(await decryptJSON(JSON.parse(out['reading-log.json'].content), 'new pass'), { updatedAt: 7 });
+  const plain = await reencryptApps('tok', 'abc', 'old pass', '', fetchImpl);
+  assert.deepEqual(JSON.parse(plain['home.json'].content), home);
+  await assert.rejects(() => reencryptApps('tok', 'abc', 'wrong', 'new pass', fetchImpl), /Home.*nothing was changed/);
 });
