@@ -49,7 +49,7 @@ Fields added in v1.1 are filled in from defaults by `migrate()`, so v1.0 backups
 ## Sync (optional)
 `sync.js` talks to the GitHub REST API (`/gists`) directly from the browser; GitHub allows this via CORS. One file, `shift-rhythm.json`, holds the whole state.
 
-- **Conflict rule:** last write wins on `state.updatedAt`, which `ctx.update()` stamps on every local change. A sync pulls if the gist is newer and pushes if this device is.
+- **Two devices:** `merge.js` keeps the last copy this device had in common with the gist and compares both sides with it. Changes from both devices are kept; if both changed the same field, the newer one wins. `ctx.update()` stamps `state.updatedAt` on every local change, which shows who changed something. A merge is saved on the device first and uploaded by the next round.
 - **When:** on app start, when the app becomes visible again, and 3 s after any change (debounced).
 - **Joining:** connecting with an existing gist id always takes the remote copy, never pushes.
 - **Secrets:** the token (and passphrase, if set) live under their own localStorage key (`shift-rhythm:sync`), outside the state, so they are never exported or uploaded.

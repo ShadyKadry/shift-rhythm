@@ -3,7 +3,7 @@
 // - Off by default. Turned on in Settings with a classic GitHub token that has
 //   only the "gist" scope. The token stays on this device (localStorage key
 //   below) and is never part of backups or the synced data.
-// - Last write wins, using state.updatedAt.
+// - Changes from two devices are merged (see merge.js), using state.updatedAt.
 // - A read-only TV link (?gist=<id>#/tv) loads the same gist without a token.
 //   Secret gists are unlisted, not private: anyone with the id can read them.
 //
@@ -87,7 +87,7 @@ export const APP_FILES = { 'home.json': 'Home', 'workout-log.json': 'Workout Log
  * (reminders.json and the calendar feed stay readable for the server.)
  */
 export async function reencryptApps(token, gistId, oldPass, newPass, fetchImpl = fetch) {
-  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
+  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token), cache: 'no-store' });
   const out = {};
   for (const [name, app] of Object.entries(APP_FILES)) {
     const file = gist.files?.[name];
@@ -130,7 +130,7 @@ export async function pullGist(gistId, token, fetchImpl = fetch, passphrase = ''
 
 /** Like pullGist, but also returns { data, encrypted, files: [names], owner: login }. */
 export async function pullGistInfo(gistId, token, fetchImpl = fetch, passphrase = '') {
-  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
+  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token), cache: 'no-store' });
   const file = gist.files?.[GIST_FILE];
   if (!file) throw new Error(`That gist has no ${GIST_FILE} file.`);
   // Large files are truncated in the API response; fetch the raw copy then.
@@ -150,15 +150,6 @@ export async function gistIsEncrypted(gistId, token, fetchImpl = fetch) {
     if (err.code === 'locked') return true;
     throw err;
   }
-}
-
-/** 'pull' if the remote copy is newer, 'push' if the local one is, else 'same'. */
-export function decide(local, remote) {
-  const l = local?.updatedAt || 0;
-  const r = remote?.updatedAt || 0;
-  if (r > l) return 'pull';
-  if (l > r) return 'push';
-  return 'same';
 }
 
 /**

@@ -8,6 +8,7 @@ import { toast } from './ui.js';
 import { demoState } from './demo.js';
 import * as sync from './sync.js';
 import { reportSync } from './sync-alert.js';
+import { baseStore, mergeStates, syncPlan } from './merge.js';
 import * as today from './views/today.js';
 import * as roster from './views/roster.js';
 import * as habits from './views/habits.js';
@@ -54,6 +55,7 @@ const syncMessage = (err) => ({
   'wrong-passphrase': 'Wrong passphrase for the synced data. Enter the current one under Settings → Sync.',
 }[err.code] || err.message);
 let pushTimer = null;
+const syncBase = EPHEMERAL ? null : baseStore(sync.GIST_FILE);
 
 function schedulePush() {
   if (EPHEMERAL || !sync.loadConfig()) return;
@@ -75,7 +77,7 @@ function feedFiles(s, existing = []) {
   return existing.includes(sync.FEED_FILE) ? { [sync.FEED_FILE]: null } : {};
 }
 
-/** Pulls if the gist is newer, pushes if this device is newer. */
+/** Pulls, pushes, or combines the changes from both sides (see merge.js). */
 async function syncNow({ quiet = false } = {}) {
   const config = sync.loadConfig();
   if (EPHEMERAL || !config || syncStatus.busy) return;
@@ -90,19 +92,30 @@ async function syncNow({ quiet = false } = {}) {
       sync.saveConfig(config);
       toast('The passphrase was removed on another device, so this device stopped encrypting too.');
     }
-    const action = sync.decide(state, remote);
+    const action = syncPlan(syncBase.get(), state, remote);
     if (action === 'pull') {
       replaceState(migrate(remote));
       if (!quiet) toast('Synced: loaded newer data from your other device');
+      syncBase.set(remote);
+    } else if (action === 'merge') {
+      replaceState(migrate(mergeStates(syncBase.get(), state, remote)));
+      syncBase.set(remote);
+      schedulePush();
+      if (!quiet) toast('Synced: combined the changes from both devices');
     } else if (action === 'push') {
-      await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase, feedFiles(state, files));
+      // A copy: the state can change again while it uploads.
+      const sent = structuredClone(state);
+      await sync.pushGist(config.token, config.gistId, sent, fetch, config.passphrase, feedFiles(sent, files));
+      syncBase.set(sent);
       if (!quiet) toast('Synced: uploaded this device’s changes');
-    } else if (!quiet) {
-      toast('Already in sync');
+    } else {
+      // 'same' can also mean GitHub sent an old answer: then the base stays.
+      if (remote.updatedAt === state.updatedAt) syncBase.set(remote);
+      if (!quiet) toast('Already in sync');
     }
     // Keep the calendar feed current even when no data changed (a new day, or a
     // fixed feed format after an app update).
-    if (action !== 'push') {
+    if (action === 'pull' || action === 'same') {
       const extra = feedFiles(state, files);
       if (sync.feedNeedsUpdate(extra, feed)) await sync.pushGist(config.token, config.gistId, state, fetch, config.passphrase, extra);
     }
@@ -145,7 +158,7 @@ const ctx = {
   /** Mutate state, persist, re-render, and (if sync is on) upload soon after. */
   update(mutator, message) {
     mutator(state);
-    state.updatedAt = Date.now();
+    state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
     persist(state);
     applyTheme();
     render();
@@ -189,12 +202,14 @@ const ctx = {
         localStorage.setItem('shift-rhythm:before-join', JSON.stringify(state));
         sync.saveConfig({ token, gistId, passphrase, joinedAt: Date.now() });
         replaceState(remote);
+        syncBase.set(remote);
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
       } else {
         state.updatedAt ||= Date.now();
         persist(state);
         gistId = await sync.createGist(token, state, fetch, passphrase);
+        syncBase.set(state);
         sync.saveConfig({ token, gistId, passphrase });
         syncStatus.lastOk = Date.now();
         syncStatus.error = null;
@@ -215,7 +230,7 @@ const ctx = {
         if (syncStatus.error) throw new Error(syncStatus.error);
         // The other apps' files use the same passphrase: change them all at once.
         const apps = await sync.reencryptApps(config.token, config.gistId, config.passphrase || '', passphrase);
-        state.updatedAt = Date.now();
+        state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
         persist(state);
         await sync.pushGist(config.token, config.gistId, state, fetch, passphrase, apps);
       }
