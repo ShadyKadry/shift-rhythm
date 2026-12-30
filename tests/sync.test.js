@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, decide, loadConfig, saveConfig, validGistId, findGist, feedUrl, feedNeedsUpdate, GIST_FILE, FEED_FILE, reencryptApps } from '../js/sync.js';
+import { createGist, pushGist, pullGist, pullGistInfo, gistIsEncrypted, loadConfig, saveConfig, validGistId, findGist, feedUrl, feedNeedsUpdate, GIST_FILE, FEED_FILE, reencryptApps } from '../js/sync.js';
 import { encryptJSON, decryptJSON } from '../js/crypto.js';
 
 // A tiny fake of the GitHub gist API: enough to check what the app sends.
@@ -51,13 +51,6 @@ test('truncated gist files are fetched from raw_url', async () => {
 test('errors carry a helpful message', async () => {
   const gh = fakeGitHub({ status: 401 });
   await assert.rejects(() => pullGist('abc', 'bad', gh.fetchImpl), /token/);
-});
-
-test('last write wins', () => {
-  assert.equal(decide({ updatedAt: 5 }, { updatedAt: 9 }), 'pull');
-  assert.equal(decide({ updatedAt: 9 }, { updatedAt: 5 }), 'push');
-  assert.equal(decide({ updatedAt: 5 }, { updatedAt: 5 }), 'same');
-  assert.equal(decide({}, { updatedAt: 1 }), 'pull');
 });
 
 test('config lives in its own key and can be cleared', () => {

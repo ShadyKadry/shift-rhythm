@@ -36,6 +36,8 @@ Open the live app in Chrome on Android → menu → **Add to Home screen**. It w
 
 - Stored in your browser (`localStorage`). No account and no server of mine.
 - **Settings → Export backup** saves everything as JSON. **Import backup** restores it on any device.
+- **Synced copy or server backup?** Those are encrypted. `node scripts/unlock-backup.mjs home.json` asks for your sync passphrase and writes a file any of the apps can import (for that app's own data).
+- **Two devices:** changes made on both since the last sync are combined. If both changed the same thing, the newer one wins.
 - **Optional sync** (Settings → Sync): keeps phone, tablet and TV in step through a *secret gist* on your own GitHub account, using a classic token with only the `gist` scope. Set a **passphrase** and the gist holds only AES-256-GCM-encrypted data, so the link alone shows nothing readable; without one, secret gists are unlisted but readable by anyone with the link. The token and passphrase never leave the device. A read-only TV link shows the synced data on a Fire TV without a token.
 - **Settings → Export to calendar** writes an `.ics` file with shifts and sleep blocks (plus a wind-down reminder) for the next 60 days. Import it into Google or Samsung Calendar so your watch reminds you.
 
