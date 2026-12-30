@@ -76,6 +76,34 @@ export async function pushGist(token, gistId, state, fetchImpl = fetch, passphra
   });
 }
 
+/** The other apps' files in the same gist, encrypted with the same passphrase. */
+export const APP_FILES = { 'home.json': 'Home', 'workout-log.json': 'Workout Log', 'reading-log.json': 'Reading Log', 'exam-study.json': 'Exam Study' };
+
+/**
+ * The other apps' synced files under a new passphrase ('' = unencrypted), ready
+ * to go into pushGist's extraFiles, so everything changes in one request. If
+ * one can't be opened with the old passphrase this throws and nothing changes.
+ * (reminders.json and the calendar feed stay readable for the server.)
+ */
+export async function reencryptApps(token, gistId, oldPass, newPass, fetchImpl = fetch) {
+  const gist = await call(fetchImpl, `${API}/gists/${encodeURIComponent(gistId)}`, { headers: headers(token) });
+  const out = {};
+  for (const [name, app] of Object.entries(APP_FILES)) {
+    const file = gist.files?.[name];
+    if (!file) continue;
+    let data = JSON.parse(file.truncated ? await (await fetchImpl(file.raw_url)).text() : file.content);
+    if (isEncrypted(data)) {
+      try {
+        data = await decryptJSON(data, oldPass);
+      } catch {
+        throw new Error(`${app}’s synced data has a different passphrase, so nothing was changed.`);
+      }
+    }
+    out[name] = { content: await payload(data, newPass) };
+  }
+  return out;
+}
+
 /**
  * True if the feed files about to be written differ from the feed in the gist:
  * a delete, or new content. DTSTAMP (the build time) doesn't count as a change.

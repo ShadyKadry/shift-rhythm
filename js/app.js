@@ -198,7 +198,7 @@ const ctx = {
     },
     /**
      * Sets the passphrase on this device. With reencrypt, uploads this device's
-     * data under the new passphrase (or unencrypted if empty); other devices then
+     * data and the other apps' files under the new passphrase (or unencrypted if empty); other devices then
      * need the new one. Without it, just unlocks and syncs.
      */
     async setPassphrase(passphrase, { reencrypt = false } = {}) {
@@ -208,9 +208,11 @@ const ctx = {
         // Take in any newer data from other devices first, so nothing is lost.
         await syncNow({ quiet: true });
         if (syncStatus.error) throw new Error(syncStatus.error);
+        // The other apps' files use the same passphrase: change them all at once.
+        const apps = await sync.reencryptApps(config.token, config.gistId, config.passphrase || '', passphrase);
         state.updatedAt = Date.now();
         persist(state);
-        await sync.pushGist(config.token, config.gistId, state, fetch, passphrase);
+        await sync.pushGist(config.token, config.gistId, state, fetch, passphrase, apps);
       }
       sync.saveConfig({ ...config, passphrase });
       syncStatus.locked = false;
